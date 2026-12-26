@@ -130,7 +130,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <script>
 {
 // 三種開法：GitHub 網址（WEB，用通關密碼連 API）、Apps Script 網頁（GAS）、其他地方是試玩版
-const API='';
+const API='https://script.google.com/macros/s/AKfycbyvezHoolblex9WzD4H62N-9M7UUP1Crv9i8--HgKGa7hX1quIjDCWHQr_TR6jlDfQ4/exec';
 const GAS=!!(self.google&&google.script&&google.script.run),WEB=!GAS&&/\.github\.io$/.test(location.hostname),LIVE=GAS||WEB;
 let GYM=[],EVD={},TODAY='',LOGS=[],REV=0,last='',busy=false,timer=0,ready=!LIVE;
 const $=i=>document.getElementById(i),KEY='system-demo-1';
