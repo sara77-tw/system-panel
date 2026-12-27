@@ -159,7 +159,7 @@ const REST=3;
 const SHOP=[['看一集劇',300],['吃甜點',500],['玩 Switch 1 小時',400],['運動請假',700],['請假卡',3000]];
 const fresh=()=>({eco:1,mains:JSON.parse(JSON.stringify(MAINS)),goneM:null,gymOff:false,pn:0,gm:0,xp:2900,xp0:2900,lv:2,leave:0,disc:72,pts:860,streak:2,day:0,tab:'today',done:{},skip:{},attr:{體力:12,智力:15,生活力:9},
  ch:{floor:{d:5},wash:{d:8},sheet:{d:20},trash:{d:18},tidy:{d:12}},side:[{id:'s1',t:'去洗衣店拿衣服'},{id:'s2',t:'學英文',m:'m3',p:{n:12,i:3,q:3}},{id:'s3',t:'準備 交換計畫 匯款資料',m:'m4'}],sid:4,
- bag:{},rest:false,pen:false,dish:false,d:{},ti:['見習獵人'],sub:'',pin:{s1:1},old:{m30:1,m40:1},gone:null,goneS:null,lid:1,daily:[],uid:1,goneD:null,cfg:{},free:[],plan:{},seen:{},cap:3,off:{},sem:{a:'',b:''},fid:3,fix:[{id:'f1',n:'打工',k:'工作',wd:[],t:''},{id:'f2',n:'家教',k:'工作',wd:[],t:''}],
+ bag:{},rest:false,pen:false,dish:false,d:{},ti:[],sub:'',pin:{s1:1},old:{m30:1,m40:1},gone:null,goneS:null,lid:1,daily:[],uid:1,goneD:null,cfg:{},free:[],plan:{},seen:{},cap:3,off:{},sem:{a:'',b:''},fid:3,fix:[{id:'f1',n:'打工',k:'工作',wd:[],t:''},{id:'f2',n:'家教',k:'工作',wd:[],t:''}],
  leg:[{id:'rich',ax:'富翁',n:'存到 100 萬',goal:1e6,v:96000,m:0,u:'元'},{id:'joy',ax:'幸福',n:'收集 100 個幸福時刻',goal:100,v:9,m:0,u:'個',log:['跟朋友吃到很好吃的火鍋','睡到自然醒','考完試去散步']}]});
 // 升級：Lv 1 升 Lv 2 要 1500 XP，之後每級多 750；cum(l) 是升到 l 級的累積 XP
 const need=l=>1500+750*(l-1),cum=l=>(l-1)*1500+375*(l-1)*(l-2);
@@ -376,6 +376,9 @@ const chore=id=>{const c=CH.find(c=>c.id==id),s=S.ch[id],w=S.ch.wash;
  tog('c'+id,z=='cool'?c.x*.4:c.x,'生活力');s.d=0;s.full=false;if(id=='sheet')w.d=0};
 // 每年固定的請假日：S.free 是 [{d:'月-日', n:名稱}]，當天不用請假卡，自律值不加不扣，連續達標也不會斷
 const isFree=()=>S.free.some(f=>f.d==dk().slice(5));
+// 等級名稱：到那一級就換名稱，除了新手也都是稱號，由等級算出，不存進 S.ti
+const LVN=[[1,'新手'],[6,'見習獵人'],[11,'獵人'],[16,'資深獵人'],[26,'初級劍士'],[31,'中級劍士'],[36,'高級劍士'],[41,'見習騎士'],[46,'騎士'],[51,'高階騎士'],[56,'皇家騎士'],[61,'一級上將'],[66,'元帥'],[71,'大元帥'],[76,'皇帝']];
+const lvN=l=>LVN.filter(x=>x[0]<=l).pop()[1],tis=()=>{const a=LVN.slice(1).filter(x=>x[0]<=S.lv).map(x=>x[1]);return[...a,...S.ti.filter(t=>!LVN.some(x=>x[1]==t))]};
 // 稱號：S.ti 存已獲得的，每個只給一次；TR 是獎勵，寫在 S.attr 的加屬性，寫在商店的加道具
 const TR={百萬富翁:{點數:3000},幸福洋溢之人:{生活力:30,請假卡:1},證照持有者:{XP:300,智力:10},得獎者:{XP:500,智力:10},
  三十天的自律:{XP:300,請假卡:1},百日的自律:{XP:1000,請假卡:2},自律的魔鬼:{XP:2000,請假卡:3},自律之神:{XP:5000,點數:3000,請假卡:5},
@@ -407,7 +410,7 @@ const settle=()=>{closing=true;const fr=isFree(),rs=fr||S.rest;if(fr&&S.rest){S.
  if(!S.pen)HID.forEach(h=>{if(S.streak>=h[0])tiWin('隱藏任務達成',`<p>每日任務連續 ${h[0]} 天沒有漏做</p>`,h[1])});
  WK.forEach(w=>{if(S.gw>=w[0])tiWin('隱藏任務達成',`<p>運動連續 ${w[0]} 週都完成</p>`,w[1])});
  if(old<80&&S.disc>=80)show('獲得增益狀態','<p>自律值達到 80，XP 變成 1.3 倍。到 90 會變成 1.5 倍。</p>');
- while(can()){const d=S.disc;S.lv++;S.disc-=COST;S.pts+=300;show('晉級突破',`<p><b style="font-size:44px">Lv ${S.lv-1} → ${S.lv}</b></p><p>消耗 ${COST} 自律值（${d} → ${S.disc}）</p><p>獲得 300 點</p>`)}
+ while(can()){const d=S.disc;S.lv++;S.disc-=COST;S.pts+=300;show('晉級突破',`<p><b style="font-size:44px">Lv ${S.lv-1} → ${S.lv}</b></p><p>消耗 ${COST} 自律值（${d} → ${S.disc}）</p><p>獲得 300 點</p>${lvN(S.lv)!=lvN(S.lv-1)?`<p>獲得稱號</p><p><b style="font-size:28px">${lvN(S.lv)}</b></p>`:''}`)}
  if(S.disc==0&&!S.pen&&dl<0){S.pen=true;penWin()}
  pins().forEach(p=>{if(p.on)delete S.pin[p.id]});
  for(const k in S.done)if(k[0]=='m')S.old[k]=1;
@@ -546,11 +549,11 @@ rule(){const ok=S.d.ok;delete S.d.ok;const two=a=>`<ul>${a.map(r=>`<li style="gr
  +win('懲罰任務','自律值歸零時觸發',`<p>每次輪一個：</p><ul>${PEN.map(p=>`<li style="display:block"><p>${p}</p></li>`).join('')}</ul><small>完成前商店關閉、不能晉級、自律值不會增加。完成後回到 30。</small>`)
  +win('XP 怎麼拿','',`${two([['一般行程',cf('ev')],['自訂的每日任務',cf('day')],['固定時段（上課、上班、家教）',cf('fx')],['運動',cf('gym')],['只有一步的支線',cf('one')],['只有一步、有主線的支線',cf('oneM')],['自動排的每一步',cf('step')],['兩步以上的專案全部完成',`再 ${cf('end')}，主線的 ${cf('endM')}`],['日常支線','15 到 100'],['主線任務',`每階段 ${cf('main')}`],['傳說任務','里程碑 100 到 1000']])}<small>表上是 1 倍時的 XP，實際會乘上自律值的倍率。</small>`)
  +win('屬性來源','',`<ul>${[['體力','運動'],['智力','主線任務'],['生活力','日常支線']].map(r=>`<li style="grid-template-columns:minmax(0,1fr) auto"><p>${r[0]}</p><span>${r[1]}</span></li>`).join('')}</ul>`)
- +win('稱號','得到的都顯示在狀態視窗',two([['達成傳說任務','該任務的稱號和獎勵'],['報表成長事項有「證照」標籤',`證照持有者，${trT('證照持有者')}`],['報表成長事項有「獎項」標籤',`得獎者，${trT('得獎者')}`]]))}};
+ +win('稱號','得到的都顯示在狀態視窗',two([['升到新的等級名稱','那個名稱，Lv 6 起'],['達成傳說任務','該任務的稱號和獎勵'],['報表成長事項有「證照」標籤',`證照持有者，${trT('證照持有者')}`],['報表成長事項有「獎項」標籤',`得獎者，${trT('得獎者')}`]]))}};
 const TABS={today:'每日',task:'任務',shop:'商店',rule:'規則'};
 const draw=()=>{if(!ready||asking)return;const g0=snap();autoGym();toast('運動，健身打卡自動完成',gains(g0));if(S.xp>g0.xp)setTimeout(()=>collect(g0),0);autoEv();autoPlan();evs().forEach(e=>{if(S.skip[ky(e)]&&!past(e))delete S.skip[ky(e)]});if(!TABS[S.tab])S.tab='today';const f=document.activeElement&&document.activeElement.id,nx=need(S.lv),x=Math.max(0,S.xp-cum(S.lv)),g=gate(S.lv),d=today();
  $('status').innerHTML=`<div class="head"><h2>＜狀態＞</h2><small>${d.getMonth()+1}月${d.getDate()}日 星期${'日一二三四五六'[d.getDay()]}</small></div>
- <div class="lv"><b>${S.lv}</b><small>等級</small></div>${S.ti.length?`<button class="tib" id="tib" data-a="titles" aria-expanded="${!!S.d.tio}"><span>稱號</span><span>${S.ti.length} 個　${S.d.tio?'收起':'展開'}</span></button>${S.d.tio?`<div class="ti">${S.ti.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}`:''}${GROW.filter(k=>GT[k]&&!S.ti.includes(GT[k])).map(k=>`<div class="row"><span>報表有${k}紀錄</span><button data-a="claim" data-i="${k}">領取「${GT[k]}」</button></div>`).join('')}
+ <div class="lv"><b>${S.lv}</b><div><small>等級</small><strong>${lvN(S.lv)}</strong></div></div>${tis().length?`<button class="tib" id="tib" data-a="titles" aria-expanded="${!!S.d.tio}"><span>稱號</span><span>${tis().length} 個　${S.d.tio?'收起':'展開'}</span></button>${S.d.tio?`<div class="ti">${tis().map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}`:''}${GROW.filter(k=>GT[k]&&!S.ti.includes(GT[k])).map(k=>`<div class="row"><span>報表有${k}紀錄</span><button data-a="claim" data-i="${k}">領取「${GT[k]}」</button></div>`).join('')}
  <div class="row"><span>XP</span><span class="n" id="xpn">${fmt(x)} / ${fmt(nx)}</span></div><div class="bar" id="xpb"><i style="width:${Math.min(100,x/nx*100)}%"></i></div>
  <div class="row"><span>自律值${mult()==1?'':`<span class="tag">XP ${mult()} 倍</span>`}</span><span class="n">${S.disc} / 100</span></div><div class="bar"><i style="width:${S.disc}%;background:${S.disc<40?'var(--red)':'#5fb0ff'}"></i><em style="left:${g}%"></em></div>
  <small style="margin-bottom:12px">${x>=nx?(S.disc>=g?'條件都達成，結算時晉級':`XP 已滿，自律值到 ${g} 就能晉級`):`晉級還差 ${fmt(nx-x)} XP，自律值要在 ${g} 以上`}。今天賺到 ${fmt(Math.max(0,S.xp-S.xp0))} XP。</small>
