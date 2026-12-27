@@ -15,11 +15,29 @@ function doPost(e) {
       return panelJson_({ auth: true });
     }
     const a = q.args || [];
-    if (q.fn === 'load') return panelJson_({ result: load() });
+    if (q.fn === 'load') return panelJson_({ result: panelLoad_() });
     if (q.fn === 'save') return panelJson_({ result: save(a[0], a[1], a[2]) });
     return panelJson_({ error: '沒有這個功能' });
   } catch (err) {
     return panelJson_({ error: '資料介面發生錯誤' });
+  }
+}
+
+// 在 load 的結果加上報表的成長標籤，用來領取稱號。報表試算表的 id 放在指令碼屬性 REPORT_ID，沒設定或讀不到就照原樣回傳
+function panelLoad_() {
+  const text = load();
+  try {
+    const id = PropertiesService.getScriptProperties().getProperty('REPORT_ID');
+    if (!id) return text;
+    const sheet = SpreadsheetApp.openById(id).getSheetByName('成長事項');
+    const rows = sheet.getLastRow() - 1;
+    const tags = rows > 0 ? sheet.getRange(2, 2, rows, 1).getDisplayValues().map(r => r[0].trim()) : [];
+    const data = JSON.parse(text);
+    data.grow = ['證照', '獎項'].filter(k => tags.includes(k));
+    return JSON.stringify(data);
+  } catch (err) {
+    console.error('讀不到報表的成長事項：' + err.message);
+    return text;
   }
 }
 

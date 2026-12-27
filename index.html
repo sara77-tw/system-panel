@@ -51,6 +51,7 @@ select{font:inherit;color:inherit;min-height:44px;background:var(--track);border
 .col{display:grid;gap:22px;align-content:start}
 .head{padding-top:8px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px;flex-wrap:wrap}
 .lv{display:flex;align-items:end;gap:16px;margin-bottom:14px}
+.ti{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.ti span{border:1px solid #8cc4f5;padding:2px 8px;font-weight:700;font-size:15px}
 .lv b{font-size:64px;line-height:.85}.lv strong{display:block;font-size:18px}
 .bar{height:12px;background:var(--track);border:1px solid #6fbcff;margin:4px 0 12px;position:relative}
 .bar i{display:block;height:100%;background:var(--ice);transition:width .4s}
@@ -156,7 +157,7 @@ const EV=[
 const SHOP=[['看一集劇',300],['吃甜點',500],['玩 Switch 1 小時',400],['運動請假',700],['請假卡',3000]];
 const fresh=()=>({eco:1,mains:JSON.parse(JSON.stringify(MAINS)),goneM:null,gymOff:false,pn:0,gm:0,xp:2900,xp0:2900,lv:2,leave:0,disc:72,pts:860,streak:2,day:0,tab:'today',done:{},skip:{},attr:{體力:12,智力:15,生活力:9},
  ch:{floor:{d:5},wash:{d:8},sheet:{d:20},trash:{d:18},tidy:{d:12}},side:[{id:'s1',t:'去洗衣店拿衣服'},{id:'s2',t:'學英文',m:'m3',p:{n:12,i:3,q:3}},{id:'s3',t:'準備 交換計畫 匯款資料',m:'m4'}],sid:4,
- bag:{},rest:false,pen:false,dish:false,d:{},title:'見習獵人',sub:'',pin:{s1:1},old:{m30:1,m40:1},gone:null,goneS:null,lid:1,daily:[],uid:1,goneD:null,cfg:{},free:[],plan:{},seen:{},cap:3,off:{},sem:{a:'',b:''},fid:3,fix:[{id:'f1',n:'打工',k:'工作',wd:[],t:''},{id:'f2',n:'家教',k:'工作',wd:[],t:''}],
+ bag:{},rest:false,pen:false,dish:false,d:{},ti:['見習獵人'],sub:'',pin:{s1:1},old:{m30:1,m40:1},gone:null,goneS:null,lid:1,daily:[],uid:1,goneD:null,cfg:{},free:[],plan:{},seen:{},cap:3,off:{},sem:{a:'',b:''},fid:3,fix:[{id:'f1',n:'打工',k:'工作',wd:[],t:''},{id:'f2',n:'家教',k:'工作',wd:[],t:''}],
  leg:[{id:'rich',ax:'富翁',n:'存到 100 萬',goal:1e6,v:96000,m:0,u:'元'},{id:'joy',ax:'幸福',n:'收集 100 個幸福時刻',goal:100,v:9,m:0,u:'個',log:['跟朋友吃到很好吃的火鍋','睡到自然醒','考完試去散步']}]});
 // 升級：Lv 1 升 Lv 2 要 1500 XP，之後每級多 750；cum(l) 是升到 l 級的累積 XP
 const need=l=>1500+750*(l-1),cum=l=>(l-1)*1500+375*(l-1)*(l-2);
@@ -180,7 +181,7 @@ const web=async(f,a)=>{if(!API)throw Error('資料介面還沒設定');const no=
 const run=(f,...a)=>WEB?web(f,a):new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no)[f](...a));
 const startState=()=>Object.assign(fresh(),{xp:0,xp0:0,lv:1,disc:60,pts:0,streak:0,attr:{體力:0,智力:0,生活力:0},ch:Object.fromEntries(CH.map(c=>[c.id,{d:c.a}])),side:[],sid:1,pin:{},old:{},done:{},
  leg:[{id:'rich',ax:'富翁',n:'存到 100 萬',goal:1e6,v:0,m:0,u:'元'},{id:'joy',ax:'幸福',n:'收集 100 個幸福時刻',goal:100,v:0,m:0,u:'個',log:[]}]});
-const take=t=>{const r=JSON.parse(t),{tab,sub,d}=S;GYM=r.gym;EVD=r.events;TODAY=[r.today,new Date(Date.now()-3*36e5).toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'})].sort()[0];REV=r.rev;S=Object.assign(startState(),r.state||{date:r.today},{tab,sub,d});last=r.state?pack():'';LOGS=[];ready=true;CAL=r.cal||'';note(r.warn||synced());draw()};
+const take=t=>{const r=JSON.parse(t),{tab,sub,d}=S;GYM=r.gym;if(r.grow)GROW=r.grow;EVD=r.events;TODAY=[r.today,new Date(Date.now()-3*36e5).toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'})].sort()[0];REV=r.rev;S=Object.assign(startState(),r.state||{date:r.today},{tab,sub,d});last=r.state?pack():'';LOGS=[];ready=true;CAL=r.cal||'';note(r.warn||synced());draw()};
 const load=()=>run('load').then(take).catch(e=>e.auth||note('讀取失敗，請重新整理。'+(e.message||'')));
 const push=async()=>{if(busy||!ready)return;const t=pack();if(t==last&&!LOGS.length)return;const n=LOGS.length;busy=true;note('儲存中');
  try{const r=JSON.parse(await run('save',t,REV,JSON.stringify(LOGS)));
@@ -373,6 +374,10 @@ const chore=id=>{const c=CH.find(c=>c.id==id),s=S.ch[id],w=S.ch.wash;
  tog('c'+id,z=='cool'?c.x*.4:c.x,'生活力');s.d=0;s.full=false;if(id=='sheet')w.d=0};
 // 每年固定的請假日：S.free 是 [{d:'月-日', n:名稱}]，當天不用請假卡，自律值不加不扣，連續達標也不會斷
 const isFree=()=>S.free.some(f=>f.d==dk().slice(5));
+// 稱號：S.ti 存已獲得的，每個只給一次
+const legT=g=>g.ti||{rich:'百萬富翁',joy:'幸福洋溢之人'}[g.id]||g.n;
+const GT={證照:'證照持有者',獎項:'得獎者'};let GROW=[];
+const HID=[[30,'三十天的自律'],[100,'百日的自律'],[200,'自律的魔鬼'],[365,'自律之神']];
 const settle=()=>{closing=true;const fr=isFree(),rs=fr||S.rest;if(fr&&S.rest){S.rest=false;S.bag['請假卡']=(S.bag['請假卡']||0)+1}autoGym();autoPlan();const names=items(),q=score(),old=S.disc,ev=evs(),gym=!!S.done.gym,ex=Math.round(ev.filter(e=>!e[2]&&evOn(e)).reduce((a,e)=>a+evX(e),0)*mult()),fx=q.fx;let dl=0,msg='';
  gain(ex);
  if(fr)msg='今天是請假日，自律值不變';
@@ -384,10 +389,11 @@ const settle=()=>{closing=true;const fr=isFree(),rs=fr||S.rest;if(fr&&S.rest){S.
   else{const miss=q.t-q.d-fx;
    if(miss||fx){S.streak=0;const a=miss?Math.min(cf('cap'),q.a+(q.r<50?5:0)):0,b=Math.min(cf('capF'),q.b);dl=-a-b;msg=[miss?`${miss} 項每日任務沒完成，自律值扣 ${a}`:'',fx?`固定時段缺席 ${fx} 次，自律值扣 ${b}`:''].filter(Boolean).join('<br>')}
    else{dl=3;S.streak++;if(S.streak%3==0){dl+=5;msg=`連續全部完成 ${S.streak} 天，多加 5`}}}}
- S.disc=Math.max(0,Math.min(100,old+dl));
+ S.disc=Math.max(0,Math.min(100,old+dl));const ht=HID.filter(h=>S.streak>=h[0]&&!S.ti.includes(h[1]));
  const got=Math.max(0,S.xp-S.xp0),full=S.xp>=cum(S.lv+1),can=()=>S.xp>=cum(S.lv+1)&&S.disc>=gate(S.lv)&&!S.pen;S.pts+=got;
  if(full&&!can())msg+=`${msg?'<br>':''}XP 已滿，自律值到 ${gate(S.lv)} 才能晉級`;
  show('每日結算',`<p><b style="font-size:44px">${rs?'請假':q.r+'%'}</b></p>${rs?'':`<p>完成 ${q.d}／${q.t} 項</p>`}<p>自律值 ${old} → ${S.disc}</p><p>今天賺到 ${got} XP，獲得 ${got} 點</p>${ex?`<small>其中 ${ex} XP 是今天去過的行程，結算時才入帳</small>`:''}${msg?`<small>${msg}</small>`:''}`);
+ ht.forEach(h=>{S.ti.push(h[1]);show('隱藏任務達成',`<p>每日任務連續 ${h[0]} 天沒有漏做</p><p>獲得稱號</p><p><b style="font-size:28px">${h[1]}</b></p>`,'gold')});
  if(old<80&&S.disc>=80)show('獲得增益狀態','<p>自律值達到 80，XP 變成 1.3 倍。到 90 會變成 1.5 倍。</p>');
  while(can()){const d=S.disc;S.lv++;S.disc-=COST;S.pts+=300;show('晉級突破',`<p><b style="font-size:44px">Lv ${S.lv-1} → ${S.lv}</b></p><p>消耗 ${COST} 自律值（${d} → ${S.disc}）</p><p>獲得 300 點</p>`)}
  if(S.disc==0&&!S.pen&&dl<0){S.pen=true;penWin()}
@@ -435,7 +441,7 @@ const choreLi=c=>{const s=S.ch[c.id],z=s.was?(s.was.hot?'hot':''):st(c);return l
 const dv=i=>esc(S.d[i]||''),fmt=n=>Number(n).toLocaleString('zh-TW',{maximumFractionDigits:2}),num=t=>Number(String(t).replace(/[,，\s]/g,''));
 const dl=a=>a.map(([k,v])=>`<div><dt>${k}：</dt><dd>${v}</dd></div>`).join('');
 const prog=(g,v)=>{g.v=v;let x=0,top=0;MS.forEach(([p,r],i)=>{if(i>=g.m&&v>=p*g.goal){x+=r;top=p;g.m=i+1}});if(!top)return;
- if(top==1){S.title=g.n;show(`傳說任務「${g.n}」達成！`,`<p>獲得 ${x} XP 和專屬稱號</p><p>你離「幸福的富翁」又更近了。</p>`,'gold')}
+ if(top==1){if(!S.ti.includes(legT(g)))S.ti.push(legT(g));show(`傳說任務「${g.n}」達成！`,`<p>獲得 ${x} XP 和稱號「${esc(legT(g))}」</p><p>你離「幸福的富翁」又更近了。</p>`,'gold')}
  else show(`傳說任務「${g.n}」發光了！`,`<p><b style="font-size:40px">${top*100}%</b></p><p>里程碑達成，獲得 ${x} XP</p>`,'gold');gain(x)};
 const evName=id=>{const e=(LIVE?Object.keys(EVD).flatMap(evOf):EV.flat()).find(e=>e[2]==id);return e?`「${esc(e[1])}」`:''};
 const pinB=(id,on)=>on?'':`<button data-a="pin" data-i="${id}" id="p${id}">${S.pin[id]?'移出今天':'加入今天'}</button>`;
@@ -487,14 +493,14 @@ main(){return (S.goneM?`<div class="row" style="align-items:center"><span>已刪
 legend(){const ax=a=>{const l=S.leg.filter(g=>g.ax==a);return l.length?Math.round(l.reduce((t,g)=>t+Math.min(1,g.v/g.goal),0)/l.length*1000)/10:0};
  return `<section class="win quest"><h2>＜終極目標 — 幸福的富翁＞</h2><div class="goal">${['幸福','富翁'].map(a=>`<div><p>${a}</p><b>${ax(a)}%</b><div class="bar"><i style="width:${ax(a)}%"></i></div></div>`).join('')}</div><small>兩邊各自計算，取底下傳說任務的平均進度。</small></section>`
  +(S.gone?`<div class="row" style="align-items:center"><span>已刪除「${esc(S.gone.n)}」</span><button class="go" style="border-color:#1174d0" data-a="unleg">復原</button></div>`:'')
- +S.leg.map(g=>{const nx=MS.find(m=>g.v<m[0]*g.goal);return `<section class="win quest"><h2>＜傳說任務 — ${esc(g.n)}＞</h2><dl>${dl([['分類',`傳說／${g.ax}`],['難易度','SSS'],['時間限制','—'],['獎勵',nx?`${nx[0]==1?'達成':'下一個里程碑'} ${nx[1]} XP${nx[0]==1?'、專屬稱號':''}`:'已全部領取'],['失敗時','沒有失敗，只有還沒完成']])}</dl>
+ +S.leg.map(g=>{const nx=MS.find(m=>g.v<m[0]*g.goal);return `<section class="win quest"><h2>＜傳說任務 — ${esc(g.n)}＞</h2><dl>${dl([['分類',`傳說／${g.ax}`],['難易度','SSS'],['時間限制','—'],['獎勵',nx?`${nx[0]==1?'達成':'下一個里程碑'} ${nx[1]} XP<br>${nx[0]==1?'':'全部達成：'}稱號「${esc(legT(g))}」`:`已全部領取，稱號「${esc(legT(g))}」`],['失敗時','沒有失敗，只有還沒完成']])}</dl>
  <div class="row"><span>${nx?`距離${nx[0]==1?'達成':'下一個里程碑'}還差 ${fmt(nx[0]*g.goal-g.v)} ${esc(g.u)}`:'已達成'}</span></div><div class="bar" role="img" aria-label="進度 ${Math.round(g.v/g.goal*100)}%"><i style="width:${Math.min(100,g.v/g.goal*100)}%"></i></div>
  <div class="ms" aria-hidden="true">${MS.map(m=>`<span style="left:${m[0]*100}%">${m[0]*100}%</span>`).join('')}</div>
  <p style="margin:6px 0 12px"><b style="font-size:26px">${fmt(g.v)}</b> / ${fmt(g.goal)} ${esc(g.u)}</p>
  ${g.log?`<form data-f="log" data-i="${g.id}"><input id="v${g.id}" aria-label="新的幸福時刻" placeholder="今天有什麼開心的事" maxlength="60" value="${dv('v'+g.id)}"><button class="go">記下</button></form><ul>${g.log.slice(0,3).map(t=>`<li style="display:block"><p>${esc(t)}</p></li>`).join('')}</ul>${g.log.length?`<button data-a="unlog" data-i="${g.id}">取消最新一筆</button>`:''}`
  :`<form data-f="set" data-i="${g.id}"><input id="v${g.id}" inputmode="decimal" aria-label="目前進度（${esc(g.u)}）" placeholder="目前累積多少${esc(g.u)}" value="${dv('v'+g.id)}"><button class="go">更新</button></form>`}
  <div class="acts" style="justify-content:center"><button data-a="delleg" data-i="${g.id}">刪除任務</button></div></section>`}).join('')
- +win('新增傳說任務','自己設定的長期目標',`<form class="new" data-f="leg"><label>名稱<input id="ln" maxlength="30" placeholder="例如：環遊世界" value="${dv('ln')}"></label><label>屬於<select id="la">${['幸福','富翁'].map(a=>`<option${S.d.la==a?' selected':''}>${a}</option>`).join('')}</select></label><label>目標數字<input id="lg" inputmode="decimal" placeholder="例如：20" value="${dv('lg')}"></label><label>單位<input id="lu" maxlength="6" placeholder="例如：個國家" value="${dv('lu')}"></label><button class="go">新增</button></form><small id="lerr" role="status"></small>`)},
+ +win('新增傳說任務','自己設定的長期目標',`<form class="new" data-f="leg"><label>名稱<input id="ln" maxlength="30" placeholder="例如：環遊世界" value="${dv('ln')}"></label><label>屬於<select id="la">${['幸福','富翁'].map(a=>`<option${S.d.la==a?' selected':''}>${a}</option>`).join('')}</select></label><label>目標數字<input id="lg" inputmode="decimal" placeholder="例如：20" value="${dv('lg')}"></label><label>單位<input id="lu" maxlength="6" placeholder="例如：個國家" value="${dv('lu')}"></label><label>達成後的稱號（可不填）<input id="lt" maxlength="12" placeholder="不填就用任務名稱" value="${dv('lt')}"></label><button class="go">新增</button></form><small id="lerr" role="status"></small>`)},
 mine(){const n=S.daily.length,D=S.d;if(!OP.daily)return stack('daily','我的每日任務',`${n} 個`,`<small>${n?S.daily.slice(0,3).map(u=>esc(u.n)).join('、'):'點一下，新增自己的每日任務'}</small>`);
  const w=D.uwd||[],opt=(v,t)=>`<option value="${v}"${D.ul==v?' selected':''}>${esc(t)}</option>`,sd=S.side.filter(t=>t.p&&!t.p.due&&!S.done[t.id]);
  return openW('daily','我的每日任務',`<form class="new" data-f="daily"><label class="wide">${D.uid0?'調整名稱':'名稱'}<input id="un" maxlength="40" required placeholder="例如：背單字 20 個" value="${dv('un')}"></label>
@@ -528,11 +534,11 @@ rule(){const ok=S.d.ok;delete S.d.ok;const two=a=>`<ul>${a.map(r=>`<li style="gr
  +win('懲罰任務','自律值歸零時觸發',`<p>每次輪一個：</p><ul>${PEN.map(p=>`<li style="display:block"><p>${p}</p></li>`).join('')}</ul><small>完成前商店關閉、不能晉級、自律值不會增加。完成後回到 30。</small>`)
  +win('XP 怎麼拿','',`${two([['一般行程',cf('ev')],['自訂的每日任務',cf('day')],['固定時段（上課、上班、家教）',cf('fx')],['運動',cf('gym')],['只有一步的支線',cf('one')],['只有一步、有主線的支線',cf('oneM')],['自動排的每一步',cf('step')],['兩步以上的專案全部完成',`再 ${cf('end')}，主線的 ${cf('endM')}`],['日常支線','15 到 100'],['主線任務',`每階段 ${cf('main')}`],['傳說任務','里程碑 100 到 1000']])}<small>表上是 1 倍時的 XP，實際會乘上自律值的倍率。</small>`)
  +win('屬性來源','',`<ul>${[['體力','運動'],['智力','主線任務'],['生活力','日常支線']].map(r=>`<li style="grid-template-columns:minmax(0,1fr) auto"><p>${r[0]}</p><span>${r[1]}</span></li>`).join('')}</ul>`)
- +win('稱號','來自傳說任務和報表的成長事項',`<ul>${[...(S.title=='見習獵人'?[['見習獵人','使用中']]:[[esc(S.title),'使用中'],['見習獵人','已獲得']]),['證照持有者','取得一張證照後獲得'],['得獎者','獲得一個獎項後獲得']].map(r=>`<li style="grid-template-columns:minmax(0,1fr) auto"><p>${r[0]}</p><small>${r[1]}</small></li>`).join('')}</ul>`)}};
+ +win('稱號','得到的都顯示在狀態視窗',two([['達成傳說任務','該任務的稱號'],['報表成長事項有「證照」標籤','證照持有者'],['報表成長事項有「獎項」標籤','得獎者']]))}};
 const TABS={today:'每日',task:'任務',shop:'商店',rule:'規則'};
 const draw=()=>{if(!ready||asking)return;const g0=snap();autoGym();toast('運動，健身打卡自動完成',gains(g0));if(S.xp>g0.xp)setTimeout(()=>collect(g0),0);autoEv();autoPlan();evs().forEach(e=>{if(S.skip[ky(e)]&&!past(e))delete S.skip[ky(e)]});if(!TABS[S.tab])S.tab='today';const f=document.activeElement&&document.activeElement.id,nx=need(S.lv),x=Math.max(0,S.xp-cum(S.lv)),g=gate(S.lv),d=today();
  $('status').innerHTML=`<div class="head"><h2>＜狀態＞</h2><small>${d.getMonth()+1}月${d.getDate()}日 星期${'日一二三四五六'[d.getDay()]}</small></div>
- <div class="lv"><b>${S.lv}</b><div><small>等級</small><strong>${esc(S.title)}</strong></div></div>
+ <div class="lv"><b>${S.lv}</b><small>等級</small></div><div class="ti" aria-label="稱號">${S.ti.map(t=>`<span>${esc(t)}</span>`).join('')}</div>${GROW.filter(k=>GT[k]&&!S.ti.includes(GT[k])).map(k=>`<div class="row"><span>報表有${k}紀錄</span><button data-a="claim" data-i="${k}">領取「${GT[k]}」</button></div>`).join('')}
  <div class="row"><span>XP</span><span class="n" id="xpn">${fmt(x)} / ${fmt(nx)}</span></div><div class="bar" id="xpb"><i style="width:${Math.min(100,x/nx*100)}%"></i></div>
  <div class="row"><span>自律值${mult()==1?'':`<span class="tag">XP ${mult()} 倍</span>`}</span><span class="n">${S.disc} / 100</span></div><div class="bar"><i style="width:${S.disc}%;background:${S.disc<40?'var(--red)':'#5fb0ff'}"></i><em style="left:${g}%"></em></div>
  <small style="margin-bottom:12px">${x>=nx?(S.disc>=g?'條件都達成，結算時晉級':`XP 已滿，自律值到 ${g} 就能晉級`):`晉級還差 ${fmt(nx-x)} XP，自律值要在 ${g} 以上`}。今天賺到 ${fmt(Math.max(0,S.xp-S.xp0))} XP。</small>
@@ -567,12 +573,13 @@ const A={
   if(p.i>=p.n)finish(t,S.done[id].x)},free:i=>tog(i,15,'生活力'),main(i){tog(i,mainX(mOf(i)),'智力');mDone(S.mains.find(m=>i.startsWith(m.id)).id,i)},
  delleg(i){const k=S.leg.findIndex(g=>g.id==i);S.gone=S.leg.splice(k,1)[0]},unleg(){S.leg.push(S.gone);S.gone=null},
  unlog(i){const g=S.leg.find(g=>g.id==i);g.log.shift();g.v=Math.max(0,g.v-1)},
- gold(){show('傳說任務「存到 100 萬」達成！','<p>獲得 1000 XP 和專屬稱號</p><p>你離「幸福的富翁」又更近了。</p><small>這是預覽，不會改變進度。</small>','gold')},
+ gold(){show('傳說任務「存到 100 萬」達成！','<p>獲得 1000 XP 和稱號「百萬富翁」</p><p>你離「幸福的富翁」又更近了。</p><small>這是預覽，不會改變進度。</small>','gold')},
  settleall(){const a=S.lv,b=S.disc,x=S.xp;let n=0;mute=true;while(S.date<TODAY){settle();n++}mute=false;show('補結算完成',`<p>${n} 天</p><p>自律值 ${b} → ${S.disc}</p><p>獲得 ${Math.max(0,S.xp-x)} XP</p>${S.lv>a?`<p>Lv ${a} → ${S.lv}</p>`:''}`);if(S.pen)penWin()},
  delmain(i){const k=S.mains.findIndex(m=>m.id==i);S.goneM=S.mains.splice(k,1)[0]},unmain(){S.mains.push(S.goneM);S.goneM=null},
  cook(){tog('cook',25,'生活力');if(S.done.cook)S.dish=true;else if(!S.dishN){undo('dish');S.dish=false}},
  full(){S.ch.trash.full=!S.ch.trash.full},
  pen(){S.pen=false;S.disc=30;S.pn=(S.pn||0)+1;show('懲罰解除','<p>自律值回到 30。</p>')},
+ claim(i){if(GROW.includes(i)&&GT[i]&&!S.ti.includes(GT[i])){S.ti.push(GT[i]);show('獲得稱號',`<p><b style="font-size:28px">${GT[i]}</b></p>`,'gold')}},
  gymoff(){S.gymOff=!S.gymOff;S.bag['運動請假']=(S.bag['運動請假']||0)+(S.gymOff?-1:1)},
  rest(){S.rest=!S.rest;S.bag['請假卡']=(S.bag['請假卡']||0)+(S.rest?-1:1)},
  buy(i){const[n,c]=SHOP[i];if(S.pts<c||S.pen)return;S.pts-=c;S.bag[n]=(S.bag[n]||0)+1},
@@ -610,7 +617,7 @@ const F={
  log(i){const t=$('v'+i).value.trim(),g=S.leg.find(g=>g.id==i);if(t){g.log.unshift(t);delete S.d['v'+i];prog(g,g.v+1)}return'v'+i},
  set(i){const t=$('v'+i).value.trim(),v=num(t);if(t&&v>=0&&isFinite(v)){delete S.d['v'+i];prog(S.leg.find(g=>g.id==i),v)}return'v'+i},
  leg(){const n=$('ln').value.trim(),g=num($('lg').value);if(!n||!(g>0&&isFinite(g))){$('lerr').textContent='請填名稱和大於 0 的目標數字';return}
-  S.leg.push({id:'l'+S.lid++,ax:$('la').value,n,goal:g,v:0,m:0,u:$('lu').value.trim()});for(const k of['ln','la','lg','lu'])delete S.d[k];return'ln'}};
+  S.leg.push({id:'l'+S.lid++,ax:$('la').value,n,goal:g,v:0,m:0,u:$('lu').value.trim(),ti:$('lt').value.trim()});for(const k of['ln','la','lg','lu','lt'])delete S.d[k];return'ln'}};
 document.addEventListener('change',e=>{const t=e.target,m=t.dataset.start;if(t.dataset.fxx){const f=S.fix.find(f=>f.id==t.dataset.fxx),n=Number(t.value);if(t.value.trim()&&n>=0)f.x=Math.min(1000,Math.round(n));else delete f.x;draw();return}if(t.dataset.mset){const o=S.mains.find(k=>k.id==t.dataset.id),k=t.dataset.mset,n=Number(t.value);if(t.value.trim()&&n>=0)o[k]=Math.min(k=='x'?1000:50,Math.round(n));else delete o[k];draw();return}if(m)S.mains.find(k=>k.id==m).a=t.value;else if('cap'in t.dataset)S.cap=+t.value;else if(t.dataset.sem){S.sem[t.dataset.sem]=t.value;draw();return}else return;for(const k in S.plan.n)if(!S.done['p'+k])delete S.plan.n[k];draw()});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target.dataset,was=snap();said=[];const k=F[f.f](f.i);toast('',gains(was,!said.some(h=>/獲得[^]*XP/.test(h))));if(!k)return;const at=e.target.getBoundingClientRect();draw();collect(was,at);if(!$('dlg').open&&$(k))$(k).focus()});
 // 視窗外框：九宮格 SVG，切角大小在 cut，顏色在下面三行
