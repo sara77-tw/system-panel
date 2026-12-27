@@ -52,8 +52,7 @@ select{font:inherit;color:inherit;min-height:44px;background:var(--track);border
 .head{padding-top:8px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px;flex-wrap:wrap}
 .lv{display:flex;align-items:end;gap:16px;margin-bottom:14px}
 .tib{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;margin-bottom:10px;text-align:left}.ti{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.ti span{border:1px solid #8cc4f5;padding:2px 8px;font-weight:700;font-size:15px}
-.lv b{font-size:64px;line-height:.85}.lv.max b{color:#ffd75e}.maxn{font-size:13px;color:#ffd75e;margin-left:6px}
-#view.sw{animation:sw .22s ease-out}@keyframes sw{from{opacity:0;transform:translateY(12px)}}.lv strong{display:block;font-size:18px}
+.lv b{font-size:64px;line-height:.85}.lv.max b{color:#ffd75e}.maxn{font-size:13px;color:#ffd75e;margin-left:6px}.lv strong{display:block;font-size:18px}
 .bar{height:12px;background:var(--track);border:1px solid #6fbcff;margin:4px 0 12px;position:relative}
 .bar i{display:block;height:100%;background:var(--ice);transition:width .4s}
 .bar em{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:#fff}
@@ -62,6 +61,7 @@ select{font:inherit;color:inherit;min-height:44px;background:var(--track);border
 .stats b{display:block;font-size:26px;line-height:1.1}
 nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:sticky;top:0;z-index:2;background:var(--bg)}
 nav button,.seg button{border-color:#1174d0;color:#0a4f98;background:#fff}nav button{padding:6px 2px}nav button:hover,.seg button:hover{background:#dcefff}nav button[aria-selected=true]{background:var(--win);border-color:var(--win);color:#fff}
+nav::before{content:'';position:absolute;z-index:-1;top:0;bottom:0;left:0;width:25%;background:var(--win);transform:translateX(calc(var(--i,0)*100%));transition:transform .25s ease}nav button{background:transparent;transition:color .25s}nav button[aria-selected=true]{background:transparent;border-color:transparent}
 li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #4aa2ee}
 li>span:last-child{white-space:nowrap}
 .ck{width:44px;padding:0;border:0;display:grid;place-items:center}
@@ -559,8 +559,9 @@ const draw=()=>{if(!ready||asking)return;const g0=snap();autoGym();toast('運動
  <div class="row"><span>自律值${mult()==1?'':`<span class="tag">XP ${mult()} 倍</span>`}</span><span class="n">${S.disc} / 100</span></div><div class="bar"><i style="width:${S.disc}%;background:${S.disc<40?'var(--red)':'#5fb0ff'}"></i><em style="left:${g}%"></em></div>
  <small style="margin-bottom:12px">${S.lv>=TOP?'已經是最高等級':x>=nx?(S.disc>=g?'條件都達成，結算時晉級':`XP 已滿，自律值到 ${g} 就能晉級`):`晉級還差 ${fmt(nx-x)} XP，自律值要在 ${g} 以上`}。今天賺到 ${fmt(Math.max(0,S.xp-S.xp0))} XP。</small>
  <div class="stats">${Object.entries({...S.attr,點數:S.pts}).map(([k,v])=>`<div><b>${fmt(v)}</b><small>${k}</small></div>`).join('')}</div><small style="margin-top:12px">終極目標：幸福的富翁</small>`;
- $('nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button role="tab" id="t${k}" data-a="tab" data-i="${k}" aria-selected="${S.tab==k}">${v}</button>`).join('');
- $('view').innerHTML=V[S.tab]();const pg=S.tab+'|'+S.sub,v=$('view');if(v.dataset.pg&&v.dataset.pg!=pg){v.classList.remove('sw');void v.offsetWidth;v.classList.add('sw')}v.dataset.pg=pg;if(f&&$(f))$(f).focus({preventScroll:true});save()};
+ const nv=$('nav');if(!nv.firstElementChild)nv.innerHTML=Object.entries(TABS).map(([k,v])=>`<button role="tab" id="t${k}" data-a="tab" data-i="${k}">${v}</button>`).join('');
+ [...nv.children].forEach((b,i)=>{b.setAttribute('aria-selected',S.tab==b.dataset.i);if(S.tab==b.dataset.i)nv.style.setProperty('--i',i)});
+ $('view').innerHTML=V[S.tab]();if(f&&$(f))$(f).focus({preventScroll:true});save()};
 const mDone=(id,i)=>{const m=S.mains.find(m=>m.id==id);if(m&&S.done[i]&&fin(m))show('主線任務完成',`<p>${esc(m.n)}</p><p>所有階段和相關支線都完成了。</p>`)};
 let mute=false;
 const finish=(t,got)=>{const i=t.id,m=mm(t);tog(i,endX(t));show('支線任務完成',`<p>${esc(t.t)}</p>${m?`<p>主線 ${esc(m.n)} 進度 ${pct(m)}%</p>`:''}${(a=>`<p>獲得 ${a+S.done[i].x} XP</p>${S.done[i].x?`<small>這次的步驟 ${a} XP，全部完成獎勵 ${S.done[i].x} XP</small>`:''}`)(got)}`);mDone(t.m,i)};
