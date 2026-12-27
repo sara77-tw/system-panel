@@ -61,6 +61,8 @@ select{font:inherit;color:inherit;min-height:44px;background:var(--track);border
 .stats b{display:block;font-size:26px;line-height:1.1}
 nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:sticky;top:0;z-index:2;background:var(--bg)}
 nav button,.seg button{border-color:#1174d0;color:#0a4f98;background:#fff}nav button{padding:6px 2px}nav button:hover,.seg button:hover{background:#dcefff}nav button[aria-selected=true]{background:var(--win);border-color:var(--win);color:#fff}
+/* 任務選單：和分頁列一樣，藍底滑到點選的那一個 */
+.seg{position:relative;z-index:0}.seg::before{content:'';position:absolute;z-index:-1;top:0;bottom:0;left:0;width:calc((100% - 24px)/4);background:var(--win);transform:translateX(calc(var(--i,0)*(100% + 8px)));transition:transform .25s ease}.seg button{background:transparent;transition:color .25s}.seg button[aria-pressed=true]{background:transparent;color:#fff;border-color:transparent}
 nav::before{content:'';position:absolute;z-index:-1;top:0;bottom:0;left:0;width:25%;background:var(--win);transform:translateX(calc(var(--i,0)*100%));transition:transform .25s ease}nav button{background:transparent;transition:color .25s}nav button[aria-selected=true]{background:transparent;border-color:transparent}
 li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #4aa2ee}
 li>span:last-child{white-space:nowrap}
@@ -309,7 +311,7 @@ const evAll=()=>{const d=dk(),w=today().getDay(),L=(LIVE?evOf(S.date):EV[w]).fil
 const evs=()=>evAll().filter(e=>!S.off[ky(e)]),FXD={家教:20},fxD=f=>FXD[f.n]??cf('fx'),evX=e=>e[3]?e[3].x??fxD(e[3]):cf('ev'),evF=e=>e[3]?cf('abs'):e[2]?missF(mOf(e[2])):cf('miss');
 const ky=e=>e[0]+e[1];
 // 一般行程：開始時間過一小時還沒勾，就自動算完成；加一小時會跨日或沒寫時間的，在換日前的凌晨 2:59。S.skip 的 false 是自己勾完成，true 是沒去，沒有值就看時間
-let closing=false;
+let closing=false,segI=-1;
 const dueAt=e=>{const a=/^(\d{1,2}):(\d\d)/.exec(e[0]),n=a?+a[1]*60+ +a[2]+60:1440,d=today();return new Date(d.getFullYear(),d.getMonth(),d.getDate(),0,n<1440?n:1619)};
 // 半夜 12 點後就可以結算前一天；換日仍是凌晨 3 點
 const midn=()=>LIVE&&S.date<new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'});
@@ -564,7 +566,9 @@ const draw=()=>{if(!ready||asking)return;const g0=snap();unMain();autoGym();toas
  <div class="stats">${Object.entries({...S.attr,點數:S.pts}).map(([k,v])=>`<div><b>${fmt(v)}</b><small>${k}</small></div>`).join('')}</div><small style="margin-top:12px">終極目標：幸福的富翁</small>`;
  const nv=$('nav');if(!nv.firstElementChild)nv.innerHTML=Object.entries(TABS).map(([k,v])=>`<button role="tab" id="t${k}" data-a="tab" data-i="${k}">${v}</button>`).join('');
  [...nv.children].forEach((b,i)=>{b.setAttribute('aria-selected',S.tab==b.dataset.i);if(S.tab==b.dataset.i)nv.style.setProperty('--i',i)});
- $('view').innerHTML=V[S.tab]();if(f&&$(f))$(f).focus({preventScroll:true});save()};
+ $('view').innerHTML=V[S.tab]();
+ // 任務選單每次重畫都是新的，先放回上一個位置再移過去，藍底才會滑動
+ const sg=$('view').querySelector('.seg');if(sg){const b=[...sg.children],to=b.findIndex(x=>x.dataset.i==S.sub),from=segI<0?to:segI,put=n=>{sg.style.setProperty('--i',n);b.forEach((x,i)=>x.setAttribute('aria-pressed',i==n))};put(from);sg.offsetWidth;put(to);segI=to}else segI=-1;if(f&&$(f))$(f).focus({preventScroll:true});save()};
 // 主線整個完成的獎勵依難易度，只給一次；m.got 記下給了多少、是勾哪一項完成的，取消那一項就收回
 const unMain=()=>S.mains.forEach(m=>{if(m.got&&!S.done[m.got.by]){S.xp-=m.got.x;delete m.got}});
 const mDone=(id,i)=>{const m=S.mains.find(m=>m.id==id);unMain();if(!m||m.got||!S.done[i]||!fin(m))return;const x=Math.round(mEnd(m)*mult());m.got={x,by:i};gain(x);show('主線任務完成',`<p>${esc(m.n)}</p><p>所有階段和相關支線都完成了。</p><p>獲得 ${x} XP</p>`,'gold')};
