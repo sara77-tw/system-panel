@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>系統</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest?v=2">
+<link rel="apple-touch-icon" href="icon-180.png?v=2">
+<link rel="icon" href="icon-192.png?v=2">
 <meta name="apple-mobile-web-app-title" content="系統">
 <meta name="theme-color" content="#ffffff">
 <meta name="claude:search" content="韓漫風格的個人任務系統試玩版，畫面是白底和切角的藍色系統視窗。每日任務獨立一頁，支線、主線和傳說任務用三張卡片選擇，可以勾選任務和家事、累積 XP 升級、結算自律值、記錄長期目標進度，達成傳說里程碑時會跳出金色視窗。也可稱為 habit tracker、gamified to-do、RPG 待辦清單。">
@@ -404,7 +404,8 @@ const GT={證照:'證照持有者',獎項:'得獎者'};let GROW=[];
 const HID=[[30,'三十天的自律'],[100,'百日的自律'],[200,'自律的魔鬼'],[365,'自律之神']],WK=[[4,'健康的軀體'],[13,'有毅力的運動家'],[52,'運動的精髓']];
 const settle=()=>{closing=true;const fr=isFree(),rs=fr||S.rest;if(fr&&S.rest){S.rest=false;S.bag['請假卡']=(S.bag['請假卡']||0)+1}autoGym();autoPlan();const names=items(),q=score(),old=S.disc,ev=evs(),gym=!!S.done.gym,ex=Math.round(ev.filter(e=>!e[2]&&evOn(e)).reduce((a,e)=>a+evX(e),0)*mult()),fx=q.fx;let dl=0,msg='';
  gain(ex);
- if(fr)msg='今天是請假日，自律值不變';
+ if(fr){msg='今天是請假日，自律值不扣';S.leave=0;
+  if(!S.pen&&q.t&&q.d==q.t){dl=3;S.streak++;msg='';if(S.streak%3==0){dl+=5;msg=`連續全部完成 ${S.streak} 天，多加 5`}}}
  else if(S.rest){S.leave++;
   if(S.leave>2){dl=-10;S.streak=0;msg=`連續請假第 ${S.leave} 天，自律值扣 10，連續達標中斷`}
   else msg=`請假第 ${S.leave} 天，自律值不變${S.leave==2?'。明天再請假就會扣 10':''}`}
@@ -499,7 +500,7 @@ today(){const ev=evs(),q=score(),hot=CH.filter(c=>S.ch[c.id].was?S.ch[c.id].was.
  const late=LIVE&&S.date<TODAY?Math.round((new Date(TODAY)-new Date(S.date))/864e5):0;
  return (late?win('等待結算',`還有 ${late} 天`,`<p>現在顯示的是 ${today().getMonth()+1}月${today().getDate()}日。忘了勾的先補勾，再結算。</p><div class="acts"><button class="go" data-a="settle">結算這一天</button>${late>1?'<button data-a="settleall">全部結算</button>':''}</div>`):midn()?win('可以結算了',`${today().getMonth()+1}月${today().getDate()}日`,'<p>忘了勾的先補勾再結算，結算後這一天就定案。</p><div class="acts"><button class="go" data-a="settle">結算這一天</button></div>'):'')
  +(S.pen?win('懲罰任務','完成後自律值回到 30',`<p>${penT()}</p><small>完成前商店關閉、不能晉級、自律值不會增加。</small><div class="acts"><button class="go" data-a="pen">完成懲罰</button></div>`,'pen'):'')
- +win('每日任務',isFree()?'今天是請假日，不做也不會扣':S.rest?'今天請假，不結算':`完成 ${q.d}／${q.t}，目前 ${q.r}%`,`<ul>${pn.filter(rush).map(pl).join('')}${ev.map((e,i)=>e[2]?li(e[2],'main',!!S.done[e[2]],e[1],`<span class="tag">主線</span>${esc(e[0])}，行事曆`,xpOf(e[2],mainX(mOf(e[2]))),S.done[e[2]]):li(i,'skip',evOn(e),e[1],`${e[3]?`<span class="tag">${e[3].k}</span>`:''}${esc(e[0])}${e[3]&&e[3].wd.length?'':'，行事曆'}${evOn(e)?'':evWait(e)?`，${dueAt(e).getHours()==2&&dueAt(e).getMinutes()==59?'凌晨 ':''}${hm(dueAt(e))} 自動完成`:e[3]?`，缺席扣 ${cf('abs')} 自律值`:'，沒去'}${e[3]?`<br><button data-a="off" data-i="${esc(ky(e))}">${e[3].k=='課'?'停課':'今天取消'}</button>`:''}`,evOn(e)||evWait(e)?`<b>+${Math.round(evX(e)*mult())}</b> XP`:e[3]?`<b>−${cf('abs')}</b>`:'<b>+0</b> XP',!evOn(e)&&!evWait(e))).join('')}${evAll().filter(e=>S.off[ky(e)]).map(e=>`<li style="grid-template-columns:minmax(0,1fr) auto"><p>${esc(e[1])}，今天取消，不算分</p><button data-a="off" data-i="${esc(ky(e))}">復原</button></li>`).join('')}
+ +win('每日任務',isFree()?'今天是請假日，不做也不會扣，全部完成照樣加自律值':S.rest?'今天請假，不結算':`完成 ${q.d}／${q.t}，目前 ${q.r}%`,`<ul>${pn.filter(rush).map(pl).join('')}${ev.map((e,i)=>e[2]?li(e[2],'main',!!S.done[e[2]],e[1],`<span class="tag">主線</span>${esc(e[0])}，行事曆`,xpOf(e[2],mainX(mOf(e[2]))),S.done[e[2]]):li(i,'skip',evOn(e),e[1],`${e[3]?`<span class="tag">${e[3].k}</span>`:''}${esc(e[0])}${e[3]&&e[3].wd.length?'':'，行事曆'}${evOn(e)?'':evWait(e)?`，${dueAt(e).getHours()==2&&dueAt(e).getMinutes()==59?'凌晨 ':''}${hm(dueAt(e))} 自動完成`:e[3]?`，缺席扣 ${cf('abs')} 自律值`:'，沒去'}${e[3]?`<br><button data-a="off" data-i="${esc(ky(e))}">${e[3].k=='課'?'停課':'今天取消'}</button>`:''}`,evOn(e)||evWait(e)?`<b>+${Math.round(evX(e)*mult())}</b> XP`:e[3]?`<b>−${cf('abs')}</b>`:'<b>+0</b> XP',!evOn(e)&&!evWait(e))).join('')}${evAll().filter(e=>S.off[ky(e)]).map(e=>`<li style="grid-template-columns:minmax(0,1fr) auto"><p>${esc(e[1])}，今天取消，不算分</p><button data-a="off" data-i="${esc(ky(e))}">復原</button></li>`).join('')}
  ${gpMark(li('gym','gym',!!S.done.gym,'運動',S.done.gym?'今天完成':gpOn()?`暫停中，到 ${md(S.gp.to)}：${esc(S.gp.why)}`:S.gm<REST?`這週還能休息 ${REST-S.gm} 天，今天沒做也不扣`:S.gymOff?'今天用了運動請假 <button data-a="gymoff">取消</button>':S.bag['運動請假']?`這週的休息日用完了<br><button data-a="gymoff">用運動請假（剩 ${S.bag['運動請假']} 張）</button>`:'這週的休息日用完了，沒做會扣自律值',xpOf('gym',cf('gym')),S.done.gym))}${uDay().map(u=>li(u.id,'daily',!!S.done[u.id],uN(u),`<span class="tag">自訂</span>${uM(u)?`<span class="tag">主線 ${esc(uM(u).n)}</span>`:''}${u.wd.length?wdT(u.wd):'每天'}${S.done[u.id]?'':`，${fT(missF(u))}`}`,xpOf(u.id,uX(u)),S.done[u.id])).join('')}${pn.filter(p=>!rush(p)).map(pl).join('')}${S.dish?li('dish','free',!!S.done.dish,'洗碗',`<span class="tag${S.dishN?' hot':''}">${S.dishN?`拖了 ${S.dishN} 天`:'限時'}</span>${S.done.dish?'今天完成':`今天要洗完${cf('dish')?`，拖到隔天扣 ${cf('dish')} 自律值`:''}`}`,xpOf('dish',15),S.done.dish):''}${hot.map(choreLi).join('')}</ul>
  <small style="margin-top:8px">一般行程可以自己勾，沒勾的話，開始一小時後自動算完成（會跨日的在凌晨 2:59），沒去的再取消。標示「主線」的行程要自己勾，勾了主線也會前進。支線有排日期的，到那天會自動出現在這裡，沒有多餘天數的標「先做」、排最上面。</small>
  ${LIVE?(midn()?'':'<small>今天的任務在半夜 12 點後可以結算。</small>'):'<div class="acts"><button class="go" data-a="settle">結算今天，跳到明天</button></div>'}`)
