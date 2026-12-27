@@ -314,7 +314,7 @@ const ky=e=>e[0]+e[1];
 // 一般行程：開始時間過一小時還沒勾，就自動算完成；加一小時會跨日或沒寫時間的，在換日前的凌晨 2:59。S.skip 的 false 是自己勾完成，true 是沒去，沒有值就看時間
 let closing=false,segI=-1;
 // 「已刪除」的復原列只留到當天結束（凌晨 3 點換日）
-const nowD=()=>LIVE?TODAY:dk();
+const nowD=()=>LIVE?TODAY:dk(),gone=g=>!!g&&g.at==nowD(),mark=g=>(g.at=nowD(),g),back=g=>(delete g.at,g);
 const dueAt=e=>{const a=/^(\d{1,2}):(\d\d)/.exec(e[0]),n=a?+a[1]*60+ +a[2]+60:1440,d=today();return new Date(d.getFullYear(),d.getMonth(),d.getDate(),0,n<1440?n:1619)};
 // 半夜 12 點後就可以結算前一天；換日仍是凌晨 3 點
 const midn=()=>LIVE&&S.date<new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'});
@@ -514,7 +514,7 @@ task(){const open=S.mains.filter(m=>!fin(m)).length;
  const C=[['side','支線','專案、學習和臨時要做的事',`${S.side.filter(s=>!S.done[s.id]).length} 件進行中`],['main','主線','分成幾個階段的大任務',`${open} 個進行中`],['legend','傳說','自己設定的人生長期目標',`${S.leg.filter(g=>g.v<g.goal).length} 個進行中`],['fixed','固定時段','課表、上班和家教',`${S.fix.length} 個`]];
  return S.sub&&V[S.sub]?`<div class="seg" role="group" aria-label="任務種類">${C.map(c=>`<button id="g${c[0]}" data-a="sub" data-i="${c[0]}" aria-pressed="${S.sub==c[0]}">${c[1]}</button>`).join('')}</div>`+V[S.sub]()
  :`<div class="cards">${C.map(c=>`<button class="win card" id="g${c[0]}" data-a="sub" data-i="${c[0]}"><h2>＜${c[1]}＞</h2><small>${c[2]}</small><strong>${c[3]}</strong></button>`).join('')}</div>`},
-main(){return (S.goneM&&S.goneM.at==nowD()?`<div class="row" style="align-items:center"><span>已刪除「${esc(S.goneM.n)}」</span><button class="go" style="border-color:#1174d0" data-a="unmain">復原</button></div>`:'')+S.mains.map((m,i)=>{const dn=m.s.map((t,x)=>!!S.done[m.id+x]),n=dn.filter(Boolean).length,j=dn.indexOf(false),ls=links(m),tot=m.s.length+goals(m).length,nd=n+goals(m).filter(t=>S.done[t.id]).length,pc=pct(m),many=S.mains.length>1,fk='m'+m.id;
+main(){return (gone(S.goneM)?`<div class="row" style="align-items:center"><span>已刪除「${esc(S.goneM.n)}」</span><button class="go" style="border-color:#1174d0" data-a="unmain">復原</button></div>`:'')+S.mains.map((m,i)=>{const dn=m.s.map((t,x)=>!!S.done[m.id+x]),n=dn.filter(Boolean).length,j=dn.indexOf(false),ls=links(m),tot=m.s.length+goals(m).length,nd=n+goals(m).filter(t=>S.done[t.id]).length,pc=pct(m),many=S.mains.length>1,fk='m'+m.id;
  if(many&&!OP[fk]){const t=ls.find(t=>S.plan.n&&S.plan.n[t.id]&&!S.done['p'+t.id])||ls.find(t=>!S.done[t.id]);return stack(fk,esc(m.n),`${nd}／${tot} 項完成`,`<span class="bar"><i style="width:${pc}%"></i></span><small>${fin(m)?'任務完成':`${pc}%，下一步：${esc(j>=0?m.s[j]:t?t.t+(t.p&&t.p.i<t.p.n?`：${stepN(t,t.p.i,1)}`:''):'還沒有內容')}`}</small>`)}
  return `<section class="win quest">${many?foldT(fk,`主線任務 #${i+1} — ${esc(m.n)}`):`<h2>＜主線任務 #${i+1} — ${esc(m.n)}＞</h2>`}<dl>${dl([['分類','主線'],['難易度',esc(m.lv)],['時間限制',isD(m.d)?leftT(m.d):esc(m.d)],['獎勵',`每階段 ${Math.round(mainX(m)*mult())} XP、智力 +1<br>${m.got?`全部完成已獲得 ${m.got.x} XP`:`全部完成再 ${Math.round(mEnd(m)*mult())} XP`}`],['失敗時',`排到的那天${fT(missF(m))}，沒排日期的不扣`],['進度',fin(m)?'任務完成':`${nd}／${tot}，${pc}%`]])}</dl>
  <div class="bar" role="img" aria-label="進度 ${pc}%"><i style="width:${pc}%"></i></div>
@@ -523,7 +523,7 @@ main(){return (S.goneM&&S.goneM.at==nowD()?`<div class="row" style="align-items:
  +win('新增主線任務','行事曆標題含主線名稱就會自動接上',`<form class="new" data-f="main"><label>名稱<input id="mn" maxlength="20" placeholder="例如：交換計畫" value="${dv('mn')}"></label><label>難易度<select id="ml">${['C','B','A','S'].map(a=>`<option${S.d.ml==a?' selected':''}>${a}</option>`).join('')}</select></label><label>時間限制<input id="md" maxlength="20" placeholder="例如：1/30" value="${dv('md')}"></label>${xf('mxp','mfp',null,null,['每階段 XP',cf('main')],'當天沒做扣')}<label class="wide">階段，一行一個，後面可以加日期（可以不填，之後加支線）<textarea id="ms" maxlength="600" placeholder="準備文件 1/10&#10;送出申請 1/20">${dv('ms')}</textarea></label><button class="go">新增</button></form><small id="merr" role="status"></small>`)},
 legend(){const ax=a=>{const l=S.leg.filter(g=>g.ax==a);return l.length?Math.round(l.reduce((t,g)=>t+Math.min(1,g.v/g.goal),0)/l.length*1000)/10:0};
  return `<section class="win quest"><h2>＜終極目標 — 幸福的富翁＞</h2><div class="goal">${['幸福','富翁'].map(a=>`<div><p>${a}</p><b>${ax(a)}%</b><div class="bar"><i style="width:${ax(a)}%"></i></div></div>`).join('')}</div><small>兩邊各自計算，取底下傳說任務的平均進度。</small></section>`
- +(S.gone?`<div class="row" style="align-items:center"><span>已刪除「${esc(S.gone.n)}」</span><button class="go" style="border-color:#1174d0" data-a="unleg">復原</button></div>`:'')
+ +(gone(S.gone)?`<div class="row" style="align-items:center"><span>已刪除「${esc(S.gone.n)}」</span><button class="go" style="border-color:#1174d0" data-a="unleg">復原</button></div>`:'')
  +S.leg.map(g=>{const nx=MS.find(m=>g.v<m[0]*g.goal);return `<section class="win quest"><h2>＜傳說任務 — ${esc(g.n)}＞</h2><dl>${dl([['分類',`傳說／${g.ax}`],['難易度','SSS'],['時間限制','—'],['獎勵',nx?`${nx[0]==1?'達成':'下一個里程碑'} ${nx[1]} XP<br>${nx[0]==1?'':'全部達成：'}稱號「${esc(legT(g))}」、${trT(legT(g))}`:`已全部領取，稱號「${esc(legT(g))}」`],['失敗時','沒有失敗，只有還沒完成']])}</dl>
  <div class="row"><span>${nx?`距離${nx[0]==1?'達成':'下一個里程碑'}還差 ${fmt(nx[0]*g.goal-g.v)} ${esc(g.u)}`:'已達成'}</span></div><div class="bar" role="img" aria-label="進度 ${Math.round(g.v/g.goal*100)}%"><i style="width:${Math.min(100,g.v/g.goal*100)}%"></i></div>
  <div class="ms" aria-hidden="true">${MS.map(m=>`<span style="left:${m[0]*100}%">${m[0]*100}%</span>`).join('')}</div>
@@ -538,7 +538,7 @@ mine(){const n=S.daily.length,D=S.d;if(!OP.daily)return stack('daily','我的每
  <div class="wide"><small>星期幾要做（不選就是每天）</small><div class="wd">${[1,2,3,4,5,6,0].map(k=>`<button type="button" data-a="uwd" data-i="${k}" aria-label="週${WD[k]}" aria-pressed="${w.includes(k)}">${WD[k]}</button>`).join('')}</div></div>
  ${xf('ux','uf',null,null,['完成 XP',cf('day')],'沒做扣')}<label>連結<select id="ul"><option value="">不連結</option><optgroup label="主線（只標示）">${S.mains.map(m=>opt('m:'+m.id,m.n)).join('')}</optgroup><optgroup label="支線（每勾一次前進一步）">${sd.map(t=>opt('s:'+t.id,t.t)).join('')}</optgroup></select></label><label>開始日<input id="us" type="date" value="${dv('us')}"></label>
  <button class="go">${D.uid0?'儲存':'新增'}</button>${D.uid0?'<button type="button" data-a="ucancel">不改了</button>':''}</form><small>扣分填 0 就是選做，沒做也不影響完成率。</small>
- ${S.goneD?`<div class="row" style="align-items:center;margin-top:8px"><span>已刪除「${esc(S.goneD.n)}」</span><button data-a="uback">復原</button></div>`:''}
+ ${gone(S.goneD)?`<div class="row" style="align-items:center;margin-top:8px"><span>已刪除「${esc(S.goneD.n)}」</span><button data-a="uback">復原</button></div>`:''}
  <ul style="margin-top:8px">${S.daily.map(u=>`<li style="grid-template-columns:minmax(0,1fr) auto"><div><p>${esc(u.n)}</p><small>${u.wd.length?wdT(u.wd):'每天'}${u.st>dk()?`，${md(u.st)} 開始`:''}，+${uX(u)} XP，${fT(missF(u))}${uEnd(u)?'<br>連結的支線已結束，不會再出現':uS(u)?`<br>推進支線 ${esc(uS(u).t)}`:uM(u)?`<br>主線 ${esc(uM(u).n)}`:''}</small></div><span><button data-a="uedit" data-i="${u.id}">調整</button> <button data-a="udel" data-i="${u.id}">刪除</button></span></li>`).join('')}</ul>`)},
 home(){const L=CH.filter(c=>{const w=S.ch[c.id];return w.full||!(w.was?w.was.hot:st(c)=='hot')});return win('日常支線',L.length<CH.length?'緊急的在上面的每日任務':'依距離上次做過的天數',`<ul>${L.map(c=>{const s=S.ch[c.id],z=st(c),mx=c.b*1.25,p=v=>Math.min(100,v/mx*100);
  return `<li class="ch"><div class="row"><p><strong>${c.n}</strong><span class="tag ${z}">${{hot:'緊急',ok:'可以接',cool:'冷卻中'}[z]}</span></p><span>${s.was?'今天完成':`<b>${s.d}</b> 天前`}</span></div>
@@ -547,7 +547,7 @@ home(){const L=CH.filter(c=>{const w=S.ch[c.id];return w.full||!(w.was?w.was.hot
  <div class="acts"><button id="c${c.id}" class="${z!='cool'?'go':''}" data-a="chore" data-i="${c.id}">${s.was?'取消完成':z=='cool'?`提早做 +${Math.round(c.x*.4*mult())} XP`:`完成 +${Math.round(c.x*mult())} XP`}</button>${c.id=='trash'&&!s.was?`<button data-a="full">${s.full?'還沒滿':'滿了'}</button>`:''}</div></li>`}).join('')}
  ${li('shop','free',!!S.done.shop,'買菜','不計時',xpOf('shop',15),S.done.shop)}${li('cook','cook',!!S.done.cook,'煮飯','叫外送也不扣分。煮了就要當天洗碗',xpOf('cook',25),S.done.cook)}
 </ul>`)},
-side(){return (S.goneS?`<div class="row" style="align-items:center"><span>已刪除「${esc(S.goneS.t)}」</span><button class="go" style="border-color:#1174d0" data-a="unside">復原</button></div>`:'')+win('支線任務','有填日期或次數才會進每日任務',`<form data-f="side" style="flex-wrap:wrap"><input id="q" aria-label="新增支線任務" placeholder="例如：統計報告" maxlength="60" value="${dv('q')}" style="flex-basis:100%"><select id="qm" aria-label="屬於哪個主線" style="flex:1"><option value="">不屬於主線</option>${S.mains.map(m=>`<option value="${m.id}"${S.d.qm==m.id?' selected':''}>主線 ${esc(m.n)}</option>`).join('')}</select>${whenF('')}<button class="go" style="flex-basis:100%">新增</button><details style="flex-basis:100%"${S.d.qx||S.d.qf?' open':''}><summary>自己設定 XP 和扣分</summary><div class="new">${xf('qx','qf',null,null,['XP（有拆步驟就是每步）',cf('step')],'沒做扣')}</div></details></form>
+side(){return (gone(S.goneS)?`<div class="row" style="align-items:center"><span>已刪除「${esc(S.goneS.t)}」</span><button class="go" style="border-color:#1174d0" data-a="unside">復原</button></div>`:'')+win('支線任務','有填日期或次數才會進每日任務',`<form data-f="side" style="flex-wrap:wrap"><input id="q" aria-label="新增支線任務" placeholder="例如：統計報告" maxlength="60" value="${dv('q')}" style="flex-basis:100%"><select id="qm" aria-label="屬於哪個主線" style="flex:1"><option value="">不屬於主線</option>${S.mains.map(m=>`<option value="${m.id}"${S.d.qm==m.id?' selected':''}>主線 ${esc(m.n)}</option>`).join('')}</select>${whenF('')}<button class="go" style="flex-basis:100%">新增</button><details style="flex-basis:100%"${S.d.qx||S.d.qf?' open':''}><summary>自己設定 XP 和扣分</summary><div class="new">${xf('qx','qf',null,null,['XP（有拆步驟就是每步）',cf('step')],'沒做扣')}</div></details></form>
  <label class="cap">每天最多自動排 <select data-cap aria-label="每天最多自動排幾件">${[1,2,3,4,5].map(k=>`<option${S.cap==k?' selected':''}>${k}</option>`).join('')}</select> 件</label><small>只限制照「每週次數」排的支線。有截止日、步驟日期或固定星期的，到那天一定會進每日任務。</small>`)+sideG()},
 fixed(){const row=f=>`<li style="grid-template-columns:minmax(0,1fr) auto"><div><p>${esc(f.n)}</p><small><span class="tag">${f.k}</span>${f.wd.length?`${wdT(f.wd)}${f.t?` ${f.t}`:''}`:'照行事曆，標題有這個名稱就算'}</small><label style="font-size:14px">去了的 XP <input type="number" min="0" max="1000" inputmode="numeric" data-fxx="${f.id}" aria-label="${esc(f.n)} 的 XP" placeholder="預設 ${fxD(f)}" value="${f.x??''}" style="width:120px"></label></div><button data-a="delfix" data-i="${f.id}">刪除</button></li>`;
  return win('固定時段',`XP 沒另外設定就是 ${cf('fx')}，缺席扣 ${cf('abs')} 自律值`,`<ul>${S.fix.map(row).join('')}</ul><small>開始一小時後自動算有去，沒去的那天在「每日」取消勾選。停課或臨時取消按「停課」，就不算分。</small>`)
@@ -591,12 +591,12 @@ const A={
   const u=S.daily.find(u=>u.id==i),t=uS(u);tog(i,uX(u));if(t&&t.p.i<t.p.n){Object.assign(S.done[i],{s:t.id,pf:t.p.f});t.p.i++;t.p.f=dk();if(t.p.i>=t.p.n)finish(t,S.done[i].x)}},
  uwd(k){const a=S.d.uwd||(S.d.uwd=[]),j=a.indexOf(+k);if(j<0)a.push(+k);else a.splice(j,1)},
  uedit(i){const u=S.daily.find(u=>u.id==i);clearU();Object.assign(S.d,{uid0:i,un:u.n,ux:u.x??'',uf:u.f??'',ul:u.l||'',us:u.st||'',uwd:[...u.wd]})},ucancel:clearU,
- udel(i){const k=S.daily.findIndex(u=>u.id==i);S.goneD=S.daily.splice(k,1)[0];if(S.d.uid0==i)clearU()},uback(){S.daily.push(S.goneD);S.goneD=null},
+ udel(i){const k=S.daily.findIndex(u=>u.id==i);S.goneD=mark(S.daily.splice(k,1)[0]);if(S.d.uid0==i)clearU()},uback(){S.daily.push(back(S.goneD));S.goneD=null},
  cfg0(){S.cfg={};for(const k in DEF)delete S.d['k_'+k]},
  info,fold(k){if(OP[k])delete OP[k];else OP[k]=1;keepOP()},
  tab(i){S.tab=i;S.sub=''},sub(i){S.sub=i},off(k){if(S.off[k])delete S.off[k];else S.off[k]=1},delfree(i){S.free=S.free.filter(f=>f.d!=i)},delfix(i){S.fix=S.fix.filter(f=>f.id!=i)},
  pin(i){const pm=mOf(i),px=pm&&+i.slice(pm.id.length);if(pm&&dueMain(pm,px)){pm.w=pm.w||{};pm.w[px]=addD(dk(),1);delete S.pin[i];return}if(i[0]=='p'){i=i.slice(1);const p=S.side.find(t=>t.id==i).p,k=S.plan.n[i]||1;p.w=p.w||{};for(let j=0;j<k;j++)p.w[p.i+j]=addD(dk(),1);delete S.plan.n[i];S.plan.x[i]=1}else if(S.pin[i])delete S.pin[i];else S.pin[i]=1},skip(i){const e=evs()[i],k=ky(e);if(!evOn(e))S.skip[k]=false;else if(past(e))S.skip[k]=true;else delete S.skip[k]},gym:()=>tog('gym',cf('gym'),'體力'),chore,settle,
- side(i){const t=S.side.find(t=>t.id==i);tog(i,sideB(t));mDone(t.m,i)},delside(i){S.goneS=S.side.find(t=>t.id==i);S.side=S.side.filter(t=>t.id!=i);delete S.pin[i]},unside(){S.side.unshift(S.goneS);S.goneS=null},
+ side(i){const t=S.side.find(t=>t.id==i);tog(i,sideB(t));mDone(t.m,i)},delside(i){S.goneS=mark(S.side.find(t=>t.id==i));S.side=S.side.filter(t=>t.id!=i);delete S.pin[i]},unside(){S.side.unshift(back(S.goneS));S.goneS=null},
  edit(i){const o=S.d.ed0==i;clearE();if(o)return;const t=S.side.find(t=>t.id==i),p=t.p;S.d.ed0=i;S.d.ewd=p&&p.wd?[...p.wd]:[];
   S.d.es=p?p.s?p.s.slice(p.i).map((x,j)=>({t:x,d:(p.w||{})[p.i+j]||'',p:when(t,p.i+j)})):[]:[{t:t.t,d:''}]},
  medit(i){const o=S.d.ed0==i;clearE();if(o)return;const m=S.mains.find(m=>m.id==i);Object.assign(S.d,{ed0:i,ewd:[],xn:m.n,xl:m.lv,xd:m.d=='—'?'':isD(m.d)?m.d.replace(/-/g,'/'):m.d,es:m.s.map((t,x)=>({t,d:own(m,x),o:x}))})},
@@ -607,11 +607,11 @@ const A={
   if(p.i>=p.n)return;const c=Math.min(S.plan.n[i]||1,p.n-p.i);S.plan.n[i]=c;delete S.plan.x[i];
   tog(id,stepX(t)*c);Object.assign(S.done[id],{c,pf:p.f});p.i+=c;p.f=dk();
   if(p.i>=p.n)finish(t,S.done[id].x)},free:i=>tog(i,15,'生活力'),main(i){tog(i,mainX(mOf(i)),'智力');mDone(S.mains.find(m=>i.startsWith(m.id)).id,i)},
- delleg(i){const k=S.leg.findIndex(g=>g.id==i);S.gone=S.leg.splice(k,1)[0]},unleg(){S.leg.push(S.gone);S.gone=null},
+ delleg(i){const k=S.leg.findIndex(g=>g.id==i);S.gone=mark(S.leg.splice(k,1)[0])},unleg(){S.leg.push(back(S.gone));S.gone=null},
  unlog(i){const g=S.leg.find(g=>g.id==i);g.log.shift();g.v=Math.max(0,g.v-1)},
  gold(){show('傳說任務「存到 100 萬」達成！','<p>獲得 1000 XP 和稱號「百萬富翁」</p><p>你離「幸福的富翁」又更近了。</p><small>這是預覽，不會改變進度。</small>','gold')},
  settleall(){const a=S.lv,b=S.disc,x=S.xp;let n=0;mute=true;while(S.date<TODAY){settle();n++}mute=false;show('補結算完成',`<p>${n} 天</p><p>自律值 ${b} → ${S.disc}</p><p>獲得 ${Math.max(0,S.xp-x)} XP</p>${S.lv>a?`<p>Lv ${a} → ${S.lv}</p>`:''}`);if(S.pen)penWin()},
- delmain(i){const k=S.mains.findIndex(m=>m.id==i);S.goneM=S.mains.splice(k,1)[0];S.goneM.at=nowD()},unmain(){delete S.goneM.at;S.mains.push(S.goneM);S.goneM=null},
+ delmain(i){const k=S.mains.findIndex(m=>m.id==i);S.goneM=mark(S.mains.splice(k,1)[0])},unmain(){S.mains.push(back(S.goneM));S.goneM=null},
  cook(){tog('cook',25,'生活力');if(S.done.cook)S.dish=true;else if(!S.dishN){undo('dish');S.dish=false}},
  full(){S.ch.trash.full=!S.ch.trash.full},
  pen(){S.pen=false;S.disc=30;S.pn=(S.pn||0)+1;show('懲罰解除','<p>自律值回到 30。</p>')},
