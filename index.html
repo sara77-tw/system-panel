@@ -162,7 +162,7 @@ const REST=3;
 const SHOP=[['看一集劇',300],['吃甜點',500],['玩 Switch 1 小時',400],['運動請假',700],['請假卡',3000]];
 const fresh=()=>({eco:1,mains:JSON.parse(JSON.stringify(MAINS)),goneM:null,gymOff:false,pn:0,gm:0,xp:700,xp0:700,lv:2,leave:0,disc:72,pts:860,streak:2,day:0,tab:'today',done:{},skip:{},attr:{體力:12,智力:15,生活力:9},
  ch:{floor:{d:5},wash:{d:8},sheet:{d:20},trash:{d:18},tidy:{d:12}},side:[{id:'s1',t:'去洗衣店拿衣服'},{id:'s2',t:'學英文',m:'m3',p:{n:12,i:3,q:3}},{id:'s3',t:'準備 交換計畫 匯款資料',m:'m4'}],sid:4,
- bag:{},rest:false,pen:false,dish:false,d:{},ti:[],sub:'',pin:{s1:1},old:{m30:1,m40:1},gone:null,goneS:null,lid:1,daily:[],uid:1,goneD:null,cfg:{},free:[],plan:{},seen:{},cap:3,off:{},sem:{a:'',b:''},fid:3,fix:[{id:'f1',n:'打工',k:'工作',wd:[],t:''},{id:'f2',n:'家教',k:'工作',wd:[],t:''}],
+ bag:{},rest:false,pen:false,dish:false,d:{},ti:[],sub:'',pin:{s1:1},old:{m30:1,m40:1},gone:null,goneS:null,lid:1,daily:[],uid:1,goneD:null,cfg:{},free:[],gp:null,plan:{},seen:{},cap:3,off:{},sem:{a:'',b:''},fid:3,fix:[{id:'f1',n:'打工',k:'工作',wd:[],t:''},{id:'f2',n:'家教',k:'工作',wd:[],t:''}],
  leg:[{id:'rich',ax:'富翁',n:'存到 100 萬',goal:1e6,v:96000,m:0,u:'元'},{id:'joy',ax:'幸福',n:'收集 100 個幸福時刻',goal:100,v:9,m:0,u:'個',log:['跟朋友吃到很好吃的火鍋','睡到自然醒','考完試去散步']}]});
 // 升級：Lv 1 升 Lv 2 要 400 XP，之後每級多 82，算上主線完成、稱號和傳說的獎勵，約 12 年到最高的 Lv 100；cum(l) 是升到 l 級的累積 XP
 const TOP=100,need=l=>400+82*(l-1),cum=l=>(l-1)*400+41*(l-1)*(l-2);
@@ -368,7 +368,10 @@ const pins=()=>[...Object.keys(S.plan.n||{}).map(i=>{const t=S.side.find(t=>t.id
 // 急迫程度：到截止日還有幾天（含今天）減掉剩下幾步，就是可以晚幾天；0 天以下或明天前截止就要先做
 const slack=p=>{if(p.mv)return 0;const t=p.act=='step'&&S.side.find(t=>t.id==p.i);if(!t||!t.p.due)return 999;const L=diff(dk(),t.p.due);return L<=1?Math.min(0,L-1):Math.max(0,L+1-(t.p.n-t.p.i))};
 const rush=p=>!p.on&&slack(p)<=0;
-const gymIn=()=>S.done.gym||S.gm>=REST&&!S.gymOff;
+// 暫停運動：S.gp 是 {from,to,why}，期間不扣分、不用掉休息日，那一週不增加也不中斷運動連續週數
+const gpOn=()=>!!S.gp&&dk()>=S.gp.from&&dk()<=S.gp.to;
+const GPD=[[3,'3 天'],[7,'1 週'],[14,'2 週'],[30,'1 個月'],[90,'3 個月']];
+const gymIn=()=>S.done.gym||!gpOn()&&S.gm>=REST&&!S.gymOff;
 // 每一項是 [有沒有做, 沒做扣多少, 是不是固定時段]；扣 0 的是選做，沒做就不列入完成率
 const score=()=>{const L=evs().map(e=>[evOn(e),evF(e),!!e[3]]);if(gymIn())L.push([!!S.done.gym,cf('miss')]);uDay().forEach(u=>L.push([!!S.done[u.id],missF(u)]));pins().forEach(p=>L.push([p.on,p.f||0]));if(S.dish)L.push([!!S.done.dish,cf('dish')]);
  CH.forEach(c=>{const s=S.ch[c.id];if(s.was&&s.was.hot)L.push([true,0]);else if(!s.was&&st(c)=='hot')L.push([false,cf('miss')])});
@@ -408,8 +411,8 @@ const settle=()=>{closing=true;const fr=isFree(),rs=fr||S.rest;if(fr&&S.rest){S.
    else{dl=3;S.streak++;if(S.streak%3==0){dl+=5;msg=`連續全部完成 ${S.streak} 天，多加 5`}}}}
  S.disc=Math.max(0,Math.min(100,old+dl));
  // 運動週：週一到週日都有紀錄、沒有超過休息日的漏做，而且至少運動一次才算完成一週
- S.wd=(S.wd||0)+1;if(gym)S.wg=(S.wg||0)+1;if(!gym&&!rs&&!S.gymOff&&S.gm>=REST)S.wf=1;
- if(today().getDay()==0){if(S.wf)S.gw=0;else if(S.wd>=7&&S.wg)S.gw=(S.gw||0)+1;S.wd=S.wg=S.wf=0}
+ S.wd=(S.wd||0)+1;if(gym)S.wg=(S.wg||0)+1;if(!gym&&!rs&&!gpOn()&&!S.gymOff&&S.gm>=REST)S.wf=1;if(gpOn())S.wp=1;
+ if(today().getDay()==0){if(S.wf)S.gw=0;else if(!S.wp&&S.wd>=7&&S.wg)S.gw=(S.gw||0)+1;S.wd=S.wg=S.wf=S.wp=0}
  const got=Math.max(0,S.xp-S.xp0),full=S.lv<TOP&&S.xp>=cum(S.lv+1),can=()=>S.lv<TOP&&S.xp>=cum(S.lv+1)&&S.disc>=gate(S.lv)&&!S.pen;S.pts+=got;
  if(full&&!can())msg+=`${msg?'<br>':''}XP 已滿，自律值到 ${gate(S.lv)} 才能晉級`;
  show('每日結算',`<p><b style="font-size:44px">${rs?'請假':q.r+'%'}</b></p>${rs?'':`<p>完成 ${q.d}／${q.t} 項</p>`}<p>自律值 ${old} → ${S.disc}</p><p>今天賺到 ${got} XP，獲得 ${got} 點</p>${ex?`<small>其中 ${ex} XP 是今天去過的行程，結算時才入帳</small>`:''}${msg?`<small>${msg}</small>`:''}`);
@@ -424,7 +427,7 @@ const settle=()=>{closing=true;const fr=isFree(),rs=fr||S.rest;if(fr&&S.rest){S.
  if(S.done.dish){S.dish=false;S.dishN=0}else if(S.dish)S.dishN=(S.dishN||0)+1;
  for(const k in S.done)if(!S.old[k])delete S.done[k];
  for(const k in S.ch){S.ch[k].d++;delete S.ch[k].was}
- if(!gym&&!rs&&!S.gymOff&&S.gm<REST)S.gm++;S.gymOff=false;if(today().getDay()==0)S.gm=0;
+ if(!gym&&!rs&&!gpOn()&&!S.gymOff&&S.gm<REST)S.gm++;S.gymOff=false;if(today().getDay()==0)S.gm=0;
  LOGS.push([S.date||'',rs?'請假':q.r+'%',names[0].join('、'),names[1].join('、'),got,old,S.disc,S.lv,S.pts,msg.replace(/<br>/g,'；')]);
  S.xp0=S.xp;S.skip={};S.off={};S.rest=false;if(LIVE){const d=today();d.setDate(d.getDate()+1);S.date=ymd(d)}else S.day++;closing=false};
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -439,7 +442,7 @@ const penWin=()=>show('懲罰任務',`<p>自律值歸零。</p><p>${penT()}</p><
 const INFO=['daily','skip','gym','main','side','step'];
 // 點任務名稱時的視窗：分類、難易度、時間限制、獎勵、失敗時
 const info=key=>{const k=key.indexOf('|'),act=key.slice(0,k),id=key.slice(k+1),X=b=>Math.round(b*mult()),day=`${md(dk())} 當天`;let T='每日任務',n='',R=[],h='';
- if(act=='gym'){n='運動';R=[['分類','每日'],['難易度','D'],['時間限制',day],['獎勵',`${X(cf('gym'))} XP、體力 +1`],['失敗時',S.gm<REST?`這週還能休息 ${REST-S.gm} 天，今天不扣分`:`${fT(cf('miss'))}，可以用運動請假`]]}
+ if(act=='gym'){n='運動';R=[['分類','每日'],['難易度','D'],['時間限制',day],['獎勵',`${X(cf('gym'))} XP、體力 +1`],['失敗時',gpOn()?'暫停中，今天不扣分':S.gm<REST?`這週還能休息 ${REST-S.gm} 天，今天不扣分`:`${fT(cf('miss'))}，可以用運動請假`]]}
  if(act=='skip'){const e=evs()[id],f=e[3];n=e[1];R=[['分類',f?`固定時段／${f.k}`:'每日／行事曆'],['難易度',f?'D':'E'],['時間限制',e[0]=='整天'?day:`${md(dk())} ${esc(e[0])}`],['獎勵',`${X(evX(e))} XP`],['失敗時',fT(evF(e))]]}
  if(act=='main'){const m=S.mains.find(m=>id.startsWith(m.id)),x=+id.slice(m.id.length),on=evs().some(e=>e[2]==id),v=mDay(m,x);T='主線任務';n=m.s[x];
   R=[['分類',`主線／${esc(m.n)}`],['難易度',esc(m.lv)],['時間限制',v?`${evDay(id)?'行事曆 ':''}${leftT(v)}`:'—'],['獎勵',S.done[id]?`已獲得 ${S.done[id].x} XP`:`${X(mainX(m))} XP、智力 +1`],['失敗時',on||v?`${md(v||dk())} ${fT(missF(m))}`:'不扣分，可以重新安排'],['主線進度',`第 ${x+1} 階段，共 ${m.s.length} 階段，${pct(m)}%`]];h=mSteps(m)}
@@ -493,10 +496,10 @@ today(){const ev=evs(),q=score(),hot=CH.filter(c=>S.ch[c.id].was?S.ch[c.id].was.
  return (late?win('等待結算',`還有 ${late} 天`,`<p>現在顯示的是 ${today().getMonth()+1}月${today().getDate()}日。忘了勾的先補勾，再結算。</p><div class="acts"><button class="go" data-a="settle">結算這一天</button>${late>1?'<button data-a="settleall">全部結算</button>':''}</div>`):midn()?win('可以結算了',`${today().getMonth()+1}月${today().getDate()}日`,'<p>忘了勾的先補勾再結算，結算後這一天就定案。</p><div class="acts"><button class="go" data-a="settle">結算這一天</button></div>'):'')
  +(S.pen?win('懲罰任務','完成後自律值回到 30',`<p>${penT()}</p><small>完成前商店關閉、不能晉級、自律值不會增加。</small><div class="acts"><button class="go" data-a="pen">完成懲罰</button></div>`,'pen'):'')
  +win('每日任務',isFree()?'今天是請假日，不做也不會扣':S.rest?'今天請假，不結算':`完成 ${q.d}／${q.t}，目前 ${q.r}%`,`<ul>${pn.filter(rush).map(pl).join('')}${ev.map((e,i)=>e[2]?li(e[2],'main',!!S.done[e[2]],e[1],`<span class="tag">主線</span>${esc(e[0])}，行事曆`,xpOf(e[2],mainX(mOf(e[2]))),S.done[e[2]]):li(i,'skip',evOn(e),e[1],`${e[3]?`<span class="tag">${e[3].k}</span>`:''}${esc(e[0])}${e[3]&&e[3].wd.length?'':'，行事曆'}${evOn(e)?'':evWait(e)?`，${dueAt(e).getHours()==2&&dueAt(e).getMinutes()==59?'凌晨 ':''}${hm(dueAt(e))} 自動完成`:e[3]?`，缺席扣 ${cf('abs')} 自律值`:'，沒去'}${e[3]?`<br><button data-a="off" data-i="${esc(ky(e))}">${e[3].k=='課'?'停課':'今天取消'}</button>`:''}`,evOn(e)||evWait(e)?`<b>+${Math.round(evX(e)*mult())}</b> XP`:e[3]?`<b>−${cf('abs')}</b>`:'<b>+0</b> XP',!evOn(e)&&!evWait(e))).join('')}${evAll().filter(e=>S.off[ky(e)]).map(e=>`<li style="grid-template-columns:minmax(0,1fr) auto"><p>${esc(e[1])}，今天取消，不算分</p><button data-a="off" data-i="${esc(ky(e))}">復原</button></li>`).join('')}
- ${li('gym','gym',!!S.done.gym,'運動',S.done.gym?'今天完成':S.gm<REST?`這週還能休息 ${REST-S.gm} 天，今天沒做也不扣`:S.gymOff?'今天用了運動請假 <button data-a="gymoff">取消</button>':S.bag['運動請假']?`這週的休息日用完了<br><button data-a="gymoff">用運動請假（剩 ${S.bag['運動請假']} 張）</button>`:'這週的休息日用完了，沒做會扣自律值',xpOf('gym',cf('gym')),S.done.gym)}${uDay().map(u=>li(u.id,'daily',!!S.done[u.id],uN(u),`<span class="tag">自訂</span>${uM(u)?`<span class="tag">主線 ${esc(uM(u).n)}</span>`:''}${u.wd.length?wdT(u.wd):'每天'}${S.done[u.id]?'':`，${fT(missF(u))}`}`,xpOf(u.id,uX(u)),S.done[u.id])).join('')}${pn.filter(p=>!rush(p)).map(pl).join('')}${S.dish?li('dish','free',!!S.done.dish,'洗碗',`<span class="tag${S.dishN?' hot':''}">${S.dishN?`拖了 ${S.dishN} 天`:'限時'}</span>${S.done.dish?'今天完成':`今天要洗完${cf('dish')?`，拖到隔天扣 ${cf('dish')} 自律值`:''}`}`,xpOf('dish',15),S.done.dish):''}${hot.map(choreLi).join('')}</ul>
+ ${li('gym','gym',!!S.done.gym,'運動',S.done.gym?'今天完成':gpOn()?`暫停中，到 ${md(S.gp.to)}：${esc(S.gp.why)}`:S.gm<REST?`這週還能休息 ${REST-S.gm} 天，今天沒做也不扣`:S.gymOff?'今天用了運動請假 <button data-a="gymoff">取消</button>':S.bag['運動請假']?`這週的休息日用完了<br><button data-a="gymoff">用運動請假（剩 ${S.bag['運動請假']} 張）</button>`:'這週的休息日用完了，沒做會扣自律值',xpOf('gym',cf('gym')),S.done.gym)}${uDay().map(u=>li(u.id,'daily',!!S.done[u.id],uN(u),`<span class="tag">自訂</span>${uM(u)?`<span class="tag">主線 ${esc(uM(u).n)}</span>`:''}${u.wd.length?wdT(u.wd):'每天'}${S.done[u.id]?'':`，${fT(missF(u))}`}`,xpOf(u.id,uX(u)),S.done[u.id])).join('')}${pn.filter(p=>!rush(p)).map(pl).join('')}${S.dish?li('dish','free',!!S.done.dish,'洗碗',`<span class="tag${S.dishN?' hot':''}">${S.dishN?`拖了 ${S.dishN} 天`:'限時'}</span>${S.done.dish?'今天完成':`今天要洗完${cf('dish')?`，拖到隔天扣 ${cf('dish')} 自律值`:''}`}`,xpOf('dish',15),S.done.dish):''}${hot.map(choreLi).join('')}</ul>
  <small style="margin-top:8px">一般行程可以自己勾，沒勾的話，開始一小時後自動算完成（會跨日的在凌晨 2:59），沒去的再取消。標示「主線」的行程要自己勾，勾了主線也會前進。支線有排日期的，到那天會自動出現在這裡，沒有多餘天數的標「先做」、排最上面。</small>
  ${LIVE?(midn()?'':'<small>今天的任務在半夜 12 點後可以結算。</small>'):'<div class="acts"><button class="go" data-a="settle">結算今天，跳到明天</button></div>'}`)
- +V.mine()+V.home()+win('今天想請假嗎','生病、旅行、考試週都可以用',`<p>用一張請假卡，今天就不算完成率：自律值不加不扣，連續達標天數也不會斷。做完的任務照樣拿 XP。連續請假最多 2 天，第 3 天起每天扣 10 自律值。${S.leave?`你已經連續請假 ${S.leave} 天。`:''}</p><div class="acts">${isFree()?'<strong>今天是請假日，不用請假卡。</strong>':S.rest?'<button data-a="rest">取消請假</button>':S.bag['請假卡']?`<button class="go" data-a="rest">今天請假（剩 ${S.bag['請假卡']} 張）</button>`:'<button data-a="tab" data-i="shop">到商店換請假卡</button>'}</div>
+ +V.mine()+V.home()+win('暫停運動','受傷、生病或特殊情況時用',gpOn()?`<p>暫停中：${md(S.gp.from)} 到 ${md(S.gp.to)}</p><p>原因：${esc(S.gp.why)}</p><div class="acts"><button data-a="gpend">結束暫停</button></div>`:`<p>暫停期間沒運動不扣分，也不會用掉每週的休息日。有做還是可以勾。</p><form class="new" data-f="gp"><label>暫停多久<select id="gpn">${GPD.map(d=>`<option value="${d[0]}"${S.d.gpn==d[0]?' selected':''}>${d[1]}</option>`).join('')}</select></label><label>或選結束日期（可不填）<input id="gpt" type="date" value="${dv('gpt')}"></label><label class="wide">原因<input id="gpw" maxlength="30" required placeholder="例如：腳扭傷" value="${dv('gpw')}"></label><button class="go">開始暫停</button></form><small id="gerr" role="status"></small>`)+win('今天想請假嗎','生病、旅行、考試週都可以用',`<p>用一張請假卡，今天就不算完成率：自律值不加不扣，連續達標天數也不會斷。做完的任務照樣拿 XP。連續請假最多 2 天，第 3 天起每天扣 10 自律值。${S.leave?`你已經連續請假 ${S.leave} 天。`:''}</p><div class="acts">${isFree()?'<strong>今天是請假日，不用請假卡。</strong>':S.rest?'<button data-a="rest">取消請假</button>':S.bag['請假卡']?`<button class="go" data-a="rest">今天請假（剩 ${S.bag['請假卡']} 張）</button>`:'<button data-a="tab" data-i="shop">到商店換請假卡</button>'}</div>
  <p style="margin-top:16px"><strong>每年的請假日</strong></p><small>當天自動請假：不用請假卡，什麼都不做也不扣自律值，連續達標天數不會斷，也不算進連續請假。</small>
  <ul style="margin:8px 0">${[...S.free].sort((a,b)=>a.d<b.d?-1:1).map(f=>`<li style="grid-template-columns:minmax(0,1fr) auto"><p>${md('2000-'+f.d)}${f.n?`　${esc(f.n)}`:''}</p><button data-a="delfree" data-i="${f.d}" aria-label="刪除 ${md('2000-'+f.d)}">刪除</button></li>`).join('')}</ul>
  <form class="new" data-f="free"><label>日期（只看月和日）<input id="fd" type="date" required value="${dv('fd')}"></label><label>名稱（可不填）<input id="fn" maxlength="20" value="${dv('fn')}"></label><button class="go">新增</button></form>`)},
@@ -606,6 +609,7 @@ const A={
  full(){S.ch.trash.full=!S.ch.trash.full},
  pen(){S.pen=false;S.disc=30;S.pn=(S.pn||0)+1;show('懲罰解除','<p>自律值回到 30。</p>')},
  claim(i){if(GROW.includes(i)&&GT[i])tiWin('稱號',`<p>報表有${i}紀錄</p>`,GT[i])},titles(){S.d.tio=S.d.tio?'':1},
+ gpend(){S.gp=null},
  gymoff(){S.gymOff=!S.gymOff;S.bag['運動請假']=(S.bag['運動請假']||0)+(S.gymOff?-1:1)},
  rest(){S.rest=!S.rest;S.bag['請假卡']=(S.bag['請假卡']||0)+(S.rest?-1:1)},
  buy(i){const[n,c]=SHOP[i];if(S.pts<c||S.pen)return;S.pts-=c;S.bag[n]=(S.bag[n]||0)+1},
@@ -618,6 +622,8 @@ document.addEventListener('input',e=>{const w=e.target.dataset;if(w.row){S.d.es[
 // 時間限制只寫日期的，存成日期才能算剩幾天
 const mLim=x=>{const[t,d]=tail(x.trim());return d&&!t?d:x.trim()||'—'};
 const F={
+ gp(){const why=$('gpw').value.trim(),end=$('gpt').value,to=end||addD(dk(),Number($('gpn').value)-1);if(!why){$('gerr').textContent='請填原因';return}if(to<dk()){$('gerr').textContent='結束日期要在今天以後';return}
+  if(S.gymOff)A.gymoff();S.gp={from:dk(),to,why};for(const k of['gpn','gpt','gpw'])delete S.d[k];return'kgym'},
  free(){const d=$('fd').value.slice(5),n=$('fn').value.trim();if(d){S.free=[...S.free.filter(f=>f.d!=d),{d,n}];delete S.d.fd;delete S.d.fn}return'fd'},
  key(){const v=$('pk').value.toUpperCase().replace(/[^0-9A-Z]/g,'');if(!v)return;try{localStorage.setItem(KEYN,v)}catch(e){}
   asking=false;$('status').hidden=$('nav').hidden=false;$('view').innerHTML='';note('讀取中');if(ready){draw();push()}else load()},
