@@ -71,6 +71,7 @@ nav button,.seg button{border-color:#1174d0;color:#0a4f98;background:#fff}nav bu
 .win.gold .bar{border-color:#472400}
 .seg::before{transition:transform .25s ease,background-color .25s}.seg:has(#glegend[aria-pressed=true])::before{background:#ffc83d}
 .seg #glegend{border-color:#e0a400;color:#6b4700}.seg #glegend:hover{background:#fff3b8}.seg #glegend[aria-pressed=true]{border-color:transparent;background:transparent;color:#472400}
+.subs{display:block!important;padding:0 0 0 22px!important}.subs li{padding:2px 0;border:0}
 li.gp button.nm,li.gp p{text-decoration:line-through!important;opacity:.7}.gpl{color:#ffd75e;font-size:13px;margin-left:6px}
 nav::before{content:'';position:absolute;z-index:-1;top:0;bottom:0;left:0;width:25%;background:var(--win);transform:translateX(calc(var(--i,0)*100%));transition:transform .25s ease}nav button{background:transparent;transition:color .25s}nav button[aria-selected=true]{background:transparent;border-color:transparent}
 li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #4aa2ee}
@@ -503,8 +504,13 @@ const editF=t=>{const p=t.p||{n:1,i:0,q:0},v=(k,x)=>esc(S.d[k]??x),D=S.d,due=D.e
  ${D.ewd.length?'':`<label>每週次數<select id="eq">${[0,1,2,3,4,5,6,7].map(k=>`<option value="${k}"${(D.eq??p.q??0)==k?' selected':''}>${k?`${k} 次`:'不排'}</option>`).join('')}</select></label>`}<label>主線<select id="em"><option value="">不屬於主線</option>${S.mains.map(m=>`<option value="${m.id}"${(D.em??t.m??'')==m.id?' selected':''}>${esc(m.n)}</option>`).join('')}</select></label>${lvS('el',D.el??t.lv)}${xf('ex','ef',t.x,t.f,['XP（有拆步驟就是每步）',cf('step')],'沒做扣')}<button class="go">儲存</button></form></li>`};
 // 新增支線時的日期和每週次數；k 是主線編號，支線分頁的是空字串
 const whenF=k=>`<div class="new" style="flex-basis:100%;gap:8px"><label>截止日<input id="qd${k}" type="date" value="${dv('qd'+k)}"></label><label>或每週次數<select id="qw${k}"><option value="">不排</option>${[1,2,3,4,5,6,7].map(n=>`<option value="${n}"${S.d['qw'+k]==n?' selected':''}>${n} 次</option>`).join('')}</select></label>${lvS('ql'+k,S.d['ql'+k])}</div>`;
+const OPS=new Set(),split=t=>!!t&&!!t.p&&!t.p.r&&t.p.n>1;
+const stepsBtn=t=>split(t)?`<button data-a="usteps" data-i="${t.id}" id="os${t.id}" aria-expanded="${OPS.has(t.id)}">${OPS.has(t.id)?'收起步驟':'展開步驟'}</button> `:'';
+// 勾第 j 步等於做到第 j 步；之前幾天做過的不能取消
+const subSteps=t=>{if(!split(t)||!OPS.has(t.id))return'';const p=t.p,d=S.done['p'+t.id],base=p.i-(d?d.c:0);
+ return `<li class="subs"><ul>${Array.from({length:p.n},(_,j)=>{const on=j<p.i,n=p.s?p.s[j]:`第 ${j+1} 次`;return `<li class="${on?'off':''}"><button class="ck" id="k${t.id}_${j}" data-a="upto" data-i="${t.id}|${j}" aria-pressed="${on}" aria-label="${esc(n)}"${j<base?' disabled':''}></button><div><p>${j+1}. ${esc(n)}</p></div><span></span></li>`}).join('')}</ul></li>`};
 const projLi=t=>{const d=S.done['p'+t.id],end=S.done[t.id],p=t.p,k=d?d.c:Math.min(Math.max(1,S.plan.n[t.id]||1),p.n-p.i);
- return li(t.id,'step',!!(d||end),t.t,`${mm(t)?`<span class="tag">主線 ${mName(t.m)}</span>`:''}${p.ev?'<span class="tag">行事曆</span>':''}${byDay(t)?`<span class="tag">每日 ${esc(byDay(t).n)}</span>`:''}${p.r?`已完成 ${p.i} 次，長期`:`進度 ${p.i}／${p.n}`}${p.due?`，${md(p.due)} 截止${over(t)?'，天數不夠一天一步，可以按「調整」合併步驟':''}`:end?'':`，${p.wd&&p.wd.length?wdT(p.wd):p.q?`每週 ${p.q} 次`:onW(p)?'照步驟日期':'沒排日期，不進每日任務'}`}<br>${end?'全部完成':d?`今天完成：${esc(stepN(t,p.i-k,k))}`:`${S.plan.n[t.id]?'今天':when(t,p.i)>dk()?md(when(t,p.i)):'下一步'}：${esc(stepN(t,p.i,k))}`}${end?'':`<br><button data-a="edit" data-i="${t.id}">${S.d.ed0==t.id?'收起':'調整'}</button> <button data-a="delside" data-i="${t.id}">刪除</button>`}`,end&&!d?'':xpOf('p'+t.id,stepX(t)*k),end)+(S.d.ed0==t.id&&!end?editF(t):'')};
+ return li(t.id,'step',!!(d||end),t.t,`${mm(t)?`<span class="tag">主線 ${mName(t.m)}</span>`:''}${p.ev?'<span class="tag">行事曆</span>':''}${byDay(t)?`<span class="tag">每日 ${esc(byDay(t).n)}</span>`:''}${p.r?`已完成 ${p.i} 次，長期`:`進度 ${p.i}／${p.n}`}${p.due?`，${md(p.due)} 截止${over(t)?'，天數不夠一天一步，可以按「調整」合併步驟':''}`:end?'':`，${p.wd&&p.wd.length?wdT(p.wd):p.q?`每週 ${p.q} 次`:onW(p)?'照步驟日期':'沒排日期，不進每日任務'}`}<br>${end?'全部完成':d?`今天完成：${esc(stepN(t,p.i-k,k))}`:`${S.plan.n[t.id]?'今天':when(t,p.i)>dk()?md(when(t,p.i)):'下一步'}：${esc(stepN(t,p.i,k))}`}<br>${stepsBtn(t)}${end?'':`<button data-a="edit" data-i="${t.id}">${S.d.ed0==t.id?'收起':'調整'}</button> <button data-a="delside" data-i="${t.id}">刪除</button>`}`,end&&!d?'':xpOf('p'+t.id,stepX(t)*k),end)+subSteps(t)+(S.d.ed0==t.id&&!end?editF(t):'')};
 const sideLi=t=>{if(t.p)return projLi(t);const d=S.done[t.id];return li(t.id,'side',!!d,t.t,`${mm(t)?`<span class="tag">主線 ${mName(t.m)}</span>`:''}${d?'':`${pinB(t.id)} <button data-a="edit" data-i="${t.id}">${S.d.ed0==t.id?'收起':'拆成步驟'}</button> <button data-a="delside" data-i="${t.id}">刪除</button>`}`,xpOf(t.id,sideB(t)),d)+(S.d.ed0==t.id&&!d?editF(t):'')};
 // 支線依主線分組；一組超過一件就疊起來，今天要做的和快截止的排前面
 const sideG=()=>{const on=t=>S.plan.n&&S.plan.n[t.id]?0:1,all=S.side.filter(t=>!S.old[t.id]);
@@ -618,6 +624,12 @@ const A={
  medit(i){const o=S.d.ed0==i;clearE();if(o)return;const m=S.mains.find(m=>m.id==i);Object.assign(S.d,{ed0:i,ewd:[],xn:m.n,xl:m.lv,xd:m.d=='—'?'':isD(m.d)?m.d.replace(/-/g,'/'):m.d,es:m.s.map((t,x)=>({t,d:own(m,x),o:x}))})},
  addrow(){S.d.es.push({t:'',d:''})},delrow(j){S.d.es.splice(j,1)},autorow(){S.d.es.forEach(x=>x.d='')},
  wd(k){const a=S.d.ewd,j=a.indexOf(+k);if(j<0)a.push(+k);else a.splice(j,1)},
+ usteps(i){OPS.has(i)?OPS.delete(i):OPS.add(i)},
+ upto(a){const[i,n]=a.split('|'),j=+n,t=S.side.find(t=>t.id==i),p=t.p,id='p'+i,d=S.done[id],base=p.i-(d?d.c:0);if(j<base)return;
+  const c=j>=p.i?j+1-base:j-base,pn=d?d.pn??1:S.plan.n[i]||0,pf=d?d.pf:p.f;
+  if(d){undo(i);undo(id);p.i=base;p.f=pf}
+  if(c<1){if(pn)S.plan.n[i]=pn;else delete S.plan.n[i];return}
+  S.plan.n[i]=c;delete S.plan.x[i];tog(id,stepX(t)*c);Object.assign(S.done[id],{c,pf,pn});p.i+=c;p.f=dk();if(p.i>=p.n)finish(t,S.done[id].x)},
  step(i){const t=S.side.find(t=>t.id==i),p=t.p,id='p'+i,d=S.done[id];
   if(d){undo(i);p.i=Math.max(0,p.i-d.c);p.f=d.pf;undo(id);return}
   if(p.i>=p.n)return;const c=Math.min(S.plan.n[i]||1,p.n-p.i);S.plan.n[i]=c;delete S.plan.x[i];
