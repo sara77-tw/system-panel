@@ -274,18 +274,22 @@ const addD=(d,n)=>{const[y,m,k]=d.split('-');return ymd(new Date(y,m-1,+k+n))};
 // 有截止日、步驟日期、固定星期或每週次數才會進每日任務；dated 是有明確日期的，不受每天件數限制
 const onW=p=>!!p.w&&Object.keys(p.w).some(j=>j>=p.i),dated=t=>!!(t.p.due||t.p.wd&&t.p.wd.length||onW(t.p)),inDay=t=>dated(t)||!!t.p.q;
 // p.w 是自己指定的日期（步驟編號對日期），p.wd 是固定星期幾；沒指定的才自動分配
-// 同一條支線一天最多一步；todo 是今天要不要做一步
+// 趕工：有截止日、剩下的步數比天數多時，從截止日往前每天排兩步（不受每天自動排幾件限制）
+const crunch=t=>{const p=t.p,r=p.n-p.i;if(!p.due||p.r||r<=0)return null;const d=p.f==dk()?addD(dk(),1):dk(),D=Math.max(0,diff(d,p.due)+1);return r>D?{d,D,r}:null};
+// 平常一條支線一天一步，趕工時兩步；todo 是今天要做幾步
 const todo=t=>{const p=t.p,w=p.w||{},d=dk();if(p.i>=p.n)return 0;
+ const c=crunch(t);if(c)return c.d==d?Math.min(c.r,c.r>=2*c.D?2:1):0;
  if(p.due||w[p.i])return when(t,p.i)<=d?1:0;
  if(!(p.wd&&p.wd.length)&&!p.q)return Object.keys(w).some(j=>j>=p.i&&j<p.n&&w[j]<=d)?1:0;
  return pace(t)};
 // 第 j 步排在哪天：先看指定的日期，再照截止日平均分配，而且一定排在前一步的隔天以後；天數不夠時會用到截止日當天
 const when=(t,j)=>{const p=t.p,w=p.w||{};if(!w[j]&&!p.due)return'';
+ const c=j>=p.i&&crunch(t);if(c){const k=j-p.i;if(!c.D)return addD(c.d,Math.floor(k/2));let n=0;for(let x=0;x<c.D;x++){n+=c.D-1-x<c.r-c.D?2:1;if(k<n)return addD(c.d,x)}return p.due}
  const R=p.n-p.b,W=p.due?Math.max(1,diff(p.a,p.due)):0,L=R>W?W+1:W;let last=p.f==dk()?dk():addD(dk(),-1);
  for(let k=p.i;k<=j;k++){let x=w[k];if(!x&&p.due)x=p.n==1?addD(p.due,-3):addD(p.a,Math.max(k-p.b,Math.floor((k-p.b)*L/R)));if(!x)continue;const m=addD(last,1);last=x<m?m:x}
  return last};
 // 剩下的天數排不完
-const over=t=>{const p=t.p;return!!p.due&&p.i<p.n&&dk()<=p.due&&when(t,p.n-1)>p.due};
+const over=t=>{const c=crunch(t);return!!c&&dk()<=t.p.due&&c.r>2*c.D};
 const pace=t=>{const p=t.p,r=p.n-p.i,d=dk(),m=mm(t);if(r<=0)return 0;
  if(m&&m.a&&d<m.a)return 0;
  if(p.st&&d<p.st)return 0;
@@ -294,7 +298,7 @@ const pace=t=>{const p=t.p,r=p.n-p.i,d=dk(),m=mm(t);if(r<=0)return 0;
  return!p.f||diff(p.f,d)>=Math.floor(7/p.q)?1:0};
 const autoPlan=()=>{const d=dk();if(S.plan.d!=d)S.plan={d,n:{},x:{}};const P=S.plan;
  for(const k in P.n)if(!S.side.some(t=>t.id==k&&t.p&&!((t.p.st>d||byDay(t))&&!S.done['p'+k])))delete P.n[k];
- for(const k in P.n)if(P.n[k]>1&&!S.done['p'+k])P.n[k]=1;
+ for(const k in P.n)if(!S.done['p'+k]){const t=S.side.find(t=>t.id==k);P.n[k]=Math.max(1,todo(t))}
  S.side.filter(t=>t.p&&!byDay(t)&&!S.done[t.id]&&!P.n[t.id]&&!P.x[t.id]&&todo(t)).sort((a,b)=>dated(b)-dated(a)||(a.p.due||'9').localeCompare(b.p.due||'9')||(a.p.f||'').localeCompare(b.p.f||''))
   .forEach(t=>{if(dated(t)||Object.keys(P.n).length<S.cap)P.n[t.id]=todo(t)})};
 // 行事曆出現報告、考試、作業等標題就自動建立；改期會跟著改，刪掉的不會再出現
@@ -478,7 +482,7 @@ const info=key=>{const k=key.indexOf('|'),act=key.slice(0,k),id=key.slice(k+1),X
  if(act=='side'||act=='step'){const t=S.side.find(t=>t.id==id),p=t.p,m=mm(t);T='支線任務';n=t.t;
   if(!p)R=[['分類',m?`支線／${esc(m.n)}`:'支線'],['難易度',lvT(t)],['時間限制','—'],['獎勵',`${X(sideB(t))} XP`],['失敗時',t.f?`加入今天卻沒做，扣 ${t.f} 自律值`:'不扣分'],['進度',S.done[id]?'1／1':'0／1']],h=stepsH([[t.t,!!S.done[id],true,S.done[id]?'完成':'下一步']]);
   else{const fix=p.wd&&p.wd.length&&!p.due;R=[['分類',m?`支線／${esc(m.n)}`:'支線'],['難易度',lvT(t)],
-   ['時間限制',p.due?leftT(p.due)+(over(t)?'。天數不夠一天一步，會超過截止日':''):fix?wdT(p.wd):p.q?`每週 ${p.q} 次`:onW(p)?'照步驟日期':'—'],['獎勵',`${one1(t)?'':'每步 '}${X(stepX(t))} XP${p.r||one1(t)?'':`，全部完成再 ${X(endX(t))} XP`}`],['失敗時',inDay(t)?`排到的那天${fT(missF(t))}，${fix?'等下一次':'隔天再排'}`:'沒排日期，不扣分'],['進度',p.r?`已完成 ${p.i} 次`:`${p.i}／${p.n}`]];
+   ['時間限制',p.due?leftT(p.due)+(over(t)?'。一天兩步也排不完，會超過截止日':''):fix?wdT(p.wd):p.q?`每週 ${p.q} 次`:onW(p)?'照步驟日期':'—'],['獎勵',`${one1(t)?'':'每步 '}${X(stepX(t))} XP${p.r||one1(t)?'':`，全部完成再 ${X(endX(t))} XP`}`],['失敗時',inDay(t)?`排到的那天${fT(missF(t))}，${fix?'等下一次':'隔天再排'}`:'沒排日期，不扣分'],['進度',p.r?`已完成 ${p.i} 次`:`${p.i}／${p.n}`]];
    if(p.s||!p.r&&p.n<=60)h=stepsH(Array.from({length:p.n},(_,j)=>[p.s?p.s[j]:`第 ${j+1} 次`,j<p.i,j==p.i,j<p.i?'完成':est(t,j)||(j==p.i?'下一步':'')]))}
   if(m)R.push(['主線進度',`${esc(m.n)} ${pct(m)}%`])}
  if(act=='daily'){const u=S.daily.find(u=>u.id==id),t=uS(u),m=uM(u);n=uN(u);R=[['分類','每日／自訂'],['難易度','E'],['時間限制',day+`，${u.wd.length?wdT(u.wd):'每天'}`],['獎勵',`${X(uX(u))} XP`],['失敗時',fT(missF(u))]];if(t)R.push(['連結支線',`${esc(t.t)} ${t.p.r?`已完成 ${t.p.i} 次`:`${t.p.i}／${t.p.n}`}`]);if(m)R.push(['主線',`${esc(m.n)} ${pct(m)}%`])}
@@ -521,7 +525,7 @@ const stepsBtn=t=>split(t)?`<button data-a="usteps" data-i="${t.id}" id="os${t.i
 const subSteps=t=>{if(!split(t)||!OPS.has(t.id))return'';const p=t.p,d=S.done['p'+t.id],base=p.i-(d?d.c:0);
  return `<li class="subs"><ul>${Array.from({length:p.n},(_,j)=>{const on=j<p.i,n=p.s?p.s[j]:`第 ${j+1} 次`;return `<li class="${on?'off':''}"><button class="ck" id="k${t.id}_${j}" data-a="upto" data-i="${t.id}|${j}" aria-pressed="${on}" aria-label="${esc(n)}"${j<base?' disabled':''}></button><div><p>${j+1}. ${esc(n)}</p></div><span></span></li>`}).join('')}</ul></li>`};
 const projLi=t=>{const d=S.done['p'+t.id],end=S.done[t.id],p=t.p,k=d?d.c:Math.min(Math.max(1,S.plan.n[t.id]||1),p.n-p.i);
- return li(t.id,'step',!!(d||end),t.t,`${mm(t)?`<span class="tag">主線 ${mName(t.m)}</span>`:''}${p.ev?'<span class="tag">行事曆</span>':''}${byDay(t)?`<span class="tag">每日 ${esc(byDay(t).n)}</span>`:''}${p.r?`已完成 ${p.i} 次，長期`:`進度 ${p.i}／${p.n}`}${p.due?`，${md(p.due)} 截止${over(t)?'，天數不夠一天一步，可以按「調整」合併步驟':''}`:end?'':`，${p.wd&&p.wd.length?wdT(p.wd):p.q?`每週 ${p.q} 次`:onW(p)?'照步驟日期':'沒排日期，不進每日任務'}`}<br>${end?'全部完成':d?`今天完成：${esc(stepN(t,p.i-k,k))}`:`${S.plan.n[t.id]?'今天':when(t,p.i)>dk()?md(when(t,p.i)):'下一步'}：${esc(stepN(t,p.i,k))}`}<br>${stepsBtn(t)}${end?'':`<button data-a="edit" data-i="${t.id}">${S.d.ed0==t.id?'收起':'調整'}</button> <button data-a="delside" data-i="${t.id}">刪除</button>`}`,end&&!d?'':xpOf('p'+t.id,stepX(t)*k),end)+subSteps(t)+(S.d.ed0==t.id&&!end?editF(t):'')};
+ return li(t.id,'step',!!(d||end),t.t,`${mm(t)?`<span class="tag">主線 ${mName(t.m)}</span>`:''}${p.ev?'<span class="tag">行事曆</span>':''}${byDay(t)?`<span class="tag">每日 ${esc(byDay(t).n)}</span>`:''}${p.r?`已完成 ${p.i} 次，長期`:`進度 ${p.i}／${p.n}`}${p.due?`，${md(p.due)} 截止${over(t)?'，一天兩步也排不完，可以按「調整」合併步驟':''}`:end?'':`，${p.wd&&p.wd.length?wdT(p.wd):p.q?`每週 ${p.q} 次`:onW(p)?'照步驟日期':'沒排日期，不進每日任務'}`}<br>${end?'全部完成':d?`今天完成：${esc(stepN(t,p.i-k,k))}`:`${S.plan.n[t.id]?'今天':when(t,p.i)>dk()?md(when(t,p.i)):'下一步'}：${esc(stepN(t,p.i,k))}`}<br>${stepsBtn(t)}${end?'':`<button data-a="edit" data-i="${t.id}">${S.d.ed0==t.id?'收起':'調整'}</button> <button data-a="delside" data-i="${t.id}">刪除</button>`}`,end&&!d?'':xpOf('p'+t.id,stepX(t)*k),end)+subSteps(t)+(S.d.ed0==t.id&&!end?editF(t):'')};
 const sideLi=t=>{if(t.p)return projLi(t);const d=S.done[t.id];return li(t.id,'side',!!d,t.t,`${mm(t)?`<span class="tag">主線 ${mName(t.m)}</span>`:''}${d?'':`${pinB(t.id)} <button data-a="edit" data-i="${t.id}">${S.d.ed0==t.id?'收起':'拆成步驟'}</button> <button data-a="delside" data-i="${t.id}">刪除</button>`}`,xpOf(t.id,sideB(t)),d)+(S.d.ed0==t.id&&!d?editF(t):'')};
 // 主線卡片裡的相關支線只看進度，打勾要到支線
 const linkRow=t=>{const p=t.p,done=!!S.done[t.id],n=p?p.r?0:p.n:1,i=p?p.i:done?1:0,pc=n?Math.round(Math.min(1,i/n)*100):0;
@@ -585,7 +589,7 @@ home(){const L=CH.filter(c=>{const w=S.ch[c.id];return w.full||!(w.was?w.was.hot
  ${li('shop','free',!!S.done.shop,'買菜','不計時',xpOf('shop',15),S.done.shop)}${li('cook','cook',!!S.done.cook,'煮飯','叫外送也不扣分。煮了就要當天洗碗',xpOf('cook',25),S.done.cook)}
 </ul>`)},
 side(){return (gone(S.goneS)?`<div class="row" style="align-items:center"><span>已刪除「${esc(S.goneS.t)}」</span><button class="go" style="border-color:#1174d0" data-a="unside">復原</button></div>`:'')+sideG()+box('addside','支線任務','有填日期或次數才會進每日任務',`<form data-f="side" style="flex-wrap:wrap"><input id="q" aria-label="新增支線任務" placeholder="例如：統計報告" maxlength="60" value="${dv('q')}" style="flex-basis:100%"><select id="qk" aria-label="支線任務類型" style="flex:1"><option value="">一般支線</option><option value="todo"${S.d.qk=='todo'?' selected':''}>待辦支線</option></select><select id="qm" aria-label="屬於哪個主線" style="flex:1"><option value="">不屬於主線</option>${S.mains.map(m=>`<option value="${m.id}"${S.d.qm==m.id?' selected':''}>主線 ${esc(m.n)}</option>`).join('')}</select>${whenF('')}<button class="go" style="flex-basis:100%">新增</button><details style="flex-basis:100%"${S.d.qx||S.d.qf?' open':''}><summary>自己設定 XP 和扣分</summary><div class="new">${xf('qx','qf',null,null,['XP（有拆步驟就是每步）',cf('step')],'沒做扣')}</div></details></form>
- <label class="cap">每天最多自動排 <select data-cap aria-label="每天最多自動排幾件">${[1,2,3,4,5].map(k=>`<option${S.cap==k?' selected':''}>${k}</option>`).join('')}</select> 件</label><small>只限制照「每週次數」排的支線。有截止日、步驟日期或固定星期的，到那天一定會進每日任務。</small>`)},
+ <label class="cap">每天最多自動排 <select data-cap aria-label="每天最多自動排幾件">${[1,2,3,4,5].map(k=>`<option${S.cap==k?' selected':''}>${k}</option>`).join('')}</select> 件</label><small>只限制照「每週次數」排的支線。有截止日、步驟日期或固定星期的，到那天一定會進每日任務；快到期做不完時一天排兩步。</small>`)},
 fixed(){const row=f=>`<li style="grid-template-columns:minmax(0,1fr) auto"><div><p>${esc(f.n)}</p><small><span class="tag">${f.k}</span>${f.wd.length?`${wdT(f.wd)}${f.t?` ${f.t}`:''}`:'照行事曆，標題有這個名稱就算'}</small><label style="font-size:14px">去了的 XP <input type="number" min="0" max="1000" inputmode="numeric" data-fxx="${f.id}" aria-label="${esc(f.n)} 的 XP" placeholder="預設 ${fxD(f)}" value="${f.x??''}" style="width:120px"></label></div><button data-a="delfix" data-i="${f.id}">刪除</button></li>`;
  return win('固定時段',`XP 沒另外設定就是 ${cf('fx')}，缺席扣 ${cf('abs')} 自律值`,`<ul>${S.fix.map(row).join('')}</ul><small>開始一小時後自動算有去，沒去的那天在「每日」取消勾選。停課或臨時取消按「停課」，就不算分。</small>`)
  +win('新增課表','可以一次貼整張',`<form class="new" data-f="fix"><label class="wide">一行一堂<textarea id="fx" maxlength="1500" placeholder="會計學 週一三 09:10&#10;微積分 週二 13:10">${dv('fx')}</textarea></label><label>種類<select id="fk"><option>課</option><option>工作</option></select></label><button class="go">新增</button></form><small>沒寫星期幾的，就照行事曆上的行程算。</small>`)
