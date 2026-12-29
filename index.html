@@ -81,6 +81,7 @@ li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-ite
 li>span:last-child{white-space:nowrap}
 .ck{width:44px;padding:0;border:0;display:grid;place-items:center}
 .ck::before{content:"";width:24px;height:24px;border:2px solid var(--line);transform:rotate(45deg) scale(.82)}
+.ck{touch-action:manipulation;-webkit-tap-highlight-color:transparent}@media(hover:none){.ck:hover{background:none}}
 .ck[aria-pressed=true]::before{background:var(--ice);box-shadow:inset 0 0 0 4px var(--win)}
 .off p{color:var(--soft);text-decoration:line-through}
 .tag{display:inline-block;font-size:13px;font-weight:700;padding:0 7px;border:1px solid var(--line);margin-left:6px}
