@@ -339,6 +339,7 @@ const evOn=e=>e[2]?!!S.done[e[2]]:S.skip[ky(e)]==null?past(e):!S.skip[ky(e)],evW
 const today=()=>{if(LIVE){const[y,m,d]=S.date.split('-');return new Date(y,m-1,d)}const d=new Date(Date.now()-3*36e5);d.setDate(d.getDate()+S.day);return d};
 const st=c=>{const s=S.ch[c.id];return s.full||s.d>c.b?'hot':s.d>=c.a?'ok':'cool'};
 const queue=[];
+const syncEv=()=>{const on={};evs().forEach(e=>{if(!e[2]&&evOn(e))on['e'+ky(e)]=evX(e)});for(const k in S.done)if(k[0]=='e'&&!(k in on))undo(k);for(const k in on)if(!S.done[k])tog(k,on[k])};
 // 獲得通知：比較動作前後，多了什麼就跳什麼；大視窗已經寫過 XP 的不重複，大視窗開著就等關掉再跳
 let said=[];const wait=[];
 const snap=()=>({lv:S.lv,xp:S.xp,pts:S.pts,disc:S.disc,attr:{...S.attr},bag:{...S.bag}});
@@ -365,7 +366,6 @@ const launch=(x0,y0)=>{const f=fly,far=!seen();if(far)$('mini').classList.add('o
  f.go=performance.now()+640};
 const collect=(was,r)=>{if(S.xp<was.xp){stopFly();return}if(S.xp==was.xp||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
  fly={v:fly?fly.v:was.xp,la:fly?fly.la:was.lv,b:S.xp,lb:S.lv,go:0};fly.a=fly.v;loop(fly);if(!$('dlg').open)launch(r?r.left+r.width/2:innerWidth/2,r?r.top+r.height/2:innerHeight/2)};
-const cheer=r=>{if(matchMedia('(prefers-reduced-motion:reduce)').matches||$('dlg').open)return;fly={v:S.xp,a:S.xp,b:S.xp,la:S.lv,lb:S.lv,go:0};loop(fly);launch(r.left+r.width/2,r.top+r.height/2)};
 // 取消、結算和試玩工具不跳；結算有自己的視窗
 const QUIET=/^(settle|settleall|rest|gymoff|pen|up|rich|zero|week|reset|un.*)$/;
 const show=(t,h,c='')=>{if(mute)return;said.push(h);queue.push([t,h,c]);if(!$('dlg').open)next()};
@@ -431,8 +431,18 @@ const happyRich=()=>{if(S.ti.includes('百萬富翁')&&S.ti.includes('幸福洋�
 const legT=g=>g.ti||{rich:'百萬富翁',joy:'幸福洋溢之人'}[g.id]||g.n;
 const GT={證照:'證照持有者',獎項:'得獎者'};let GROW=[];
 const HID=[[30,'三十天的自律','C'],[100,'百日的自律','B'],[200,'自律的魔鬼','A'],[365,'自律之神','S']],WK=[[4,'健康的軀體','B'],[13,'有毅力的運動家','A'],[52,'運動的精髓','S']];
-const settle=()=>{closing=true;const fr=isFree(),rs=fr||S.rest;if(fr&&S.rest){S.rest=false;S.bag['請假卡']=(S.bag['請假卡']||0)+1}autoGym();autoPlan();const names=items(),q=score(),old=S.disc,ev=evs(),gym=!!S.done.gym,ex=Math.round(ev.filter(e=>!e[2]&&evOn(e)).reduce((a,e)=>a+evX(e),0)*mult()),fx=q.fx;let dl=0,msg='';
- gain(ex);
+// 今天做完的支線、主線和拿到的屬性，沒有就不顯示
+const recap=()=>{const side={},main=[],at={};for(const k in S.done){if(S.old[k])continue;const r=S.done[k];if(r.k)at[r.k]=(at[r.k]||0)+(r.n||1);
+  if(k[0]=='m'){const m=mOf(k);if(m){main.push([`${m.n}：${m.s[+k.slice(m.id.length)]||''}`,r.x]);if(m.got&&m.got.by==k){main.push([`${m.n}：整個完成`,m.got.x]);at['智力']=(at['智力']||0)+(m.got.a||0)}}continue}
+  const t=S.side.find(t=>t.id==k||'p'+t.id==k);if(t)side[t.id]=[t.t,(side[t.id]?side[t.id][1]:0)+r.x]}
+ const list=(h,L)=>L.length?`<p>${h}</p>${L.map(([n,x])=>`<small>${esc(n)} +${fmt(x)} XP</small>`).join('')}`:'';
+ return(Object.keys(at).length?`<p>${Object.entries(at).map(([k,v])=>`${k} +${v}`).join('、')}</p>`:'')+list('支線',Object.values(side))+list('主線',main)};
+// 結束今天後 10 分鐘內可以復原。紀錄先放在 S.hold，過了時間才寫進完成紀錄；按下前的狀態存在這台裝置
+const UNDO=6e5,UKEY='system-undo';
+const flush=()=>{if(!S.hold)return;LOGS.push(...S.hold.rows);delete S.hold;try{localStorage.removeItem(UKEY)}catch(e){}};
+const undoSnap=()=>{try{const u=JSON.parse(localStorage.getItem(UKEY));return S.hold&&u&&u.at==S.hold.at&&Date.now()-u.at<UNDO?u:null}catch(e){return null}};
+const endDay=f=>{flush();const before=pack(),n=LOGS.length;f();const at=Date.now();S.hold={at,rows:LOGS.splice(n)};try{localStorage.setItem(UKEY,JSON.stringify({at,s:before}))}catch(e){}setTimeout(()=>{if(S.hold&&S.hold.at==at){flush();save();draw()}},UNDO)};
+const settle=()=>{closing=true;const fr=isFree(),rs=fr||S.rest;if(fr&&S.rest){S.rest=false;S.bag['請假卡']=(S.bag['請假卡']||0)+1}autoGym();autoPlan();const names=items(),q=score(),old=S.disc,ev=evs(),gym=!!S.done.gym,ex=(syncEv(),ev.reduce((a,e)=>a+(S.done['e'+ky(e)]?.x||0),0)),fx=q.fx;const today_=recap();let dl=0,msg='';
  if(fr){msg='今天是請假日，自律值不扣';S.leave=0;
   if(!S.pen&&q.t&&q.d==q.t){dl=3;S.streak++;msg='';if(S.streak%3==0){dl+=5;msg=`連續全部完成 ${S.streak} 天，多加 5`}}}
  else if(S.rest){S.leave++;
@@ -449,7 +459,7 @@ const settle=()=>{closing=true;const fr=isFree(),rs=fr||S.rest;if(fr&&S.rest){S.
  if(today().getDay()==0){if(S.wf||S.wp&&(S.wg||0)<7-REST)S.gw=0;else if(S.wd>=7&&S.wg)S.gw=(S.gw||0)+1;S.wd=S.wg=S.wf=S.wp=0}
  const got=Math.max(0,S.xp-S.xp0),full=S.lv<TOP&&S.xp>=cum(S.lv+1),can=()=>S.lv<TOP&&S.xp>=cum(S.lv+1)&&S.disc>=gate(S.lv)&&!S.pen;S.pts+=got;
  if(full&&!can())msg+=`${msg?'<br>':''}XP 已滿，自律值到 ${gate(S.lv)} 才能晉級`;
- show('每日結算',`<p><b style="font-size:44px">${rs?'請假':q.r+'%'}</b></p>${rs?'':`<p>完成 ${q.d}／${q.t} 項</p>`}<p>自律值 ${old} → ${S.disc}</p><p>今天賺到 ${got} XP，獲得 ${got} 點</p>${ex?`<small>其中 ${ex} XP 是今天去過的行程，結算時才入帳</small>`:''}${msg?`<small>${msg}</small>`:''}`);
+ show('今日總結',`<p><b style="font-size:44px">${rs?'請假':q.r+'%'}</b></p>${rs?'':`<p>完成 ${q.d}／${q.t} 項</p>`}<p>自律值 ${old} → ${S.disc}</p><p>今天賺到 ${got} XP，獲得 ${got} 點</p>${today_}${msg?`<small>${msg}</small>`:''}`);
  if(!S.pen)HID.forEach(h=>{if(S.streak>=h[0])tiWin('隱藏任務達成',`<p>難易度：${h[2]}</p><p>每日任務連續 ${h[0]} 天沒有漏做</p>`,h[1])});
  happyRich();attrWin();WK.forEach(w=>{if(S.gw>=w[0])tiWin('隱藏任務達成',`<p>難易度：${w[2]}</p><p>運動連續 ${w[0]} 週都完成</p>`,w[1])});
  if(old<80&&S.disc>=80)show('獲得增益狀態','<p>自律值達到 80，XP 變成 1.3 倍。到 90 會變成 1.5 倍。</p>');
@@ -541,12 +551,12 @@ const sideG=()=>{const on=t=>S.plan.n&&S.plan.n[t.id]?0:1,all=S.side.filter(t=>!
 const V={
 today(){const ev=evs(),q=score(),hot=CH.filter(c=>S.ch[c.id].was?S.ch[c.id].was.hot:st(c)=='hot'),pn=pins().map((p,i)=>[p,p.on?1e4:slack(p),i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).map(x=>x[0]),pl=p=>li(p.i,p.act,p.on,p.n,`${rush(p)?'<span class="tag hot">先做</span>':''}<span class="tag">${p.k}</span>${p.sub?`${p.sub}<br>`:''}${p.on?'':`<button data-a="pin" data-i="${p.id}">${p.act=='step'||p.mv?'改到明天':'移出今天'}</button>`}`,xpOf(p.id,p.x),p.on);
  const late=LIVE&&S.date<TODAY?Math.round((new Date(TODAY)-new Date(S.date))/864e5):0;
- return (late?win('等待結算',`還有 ${late} 天`,`<p>現在顯示的是 ${today().getMonth()+1}月${today().getDate()}日。忘了勾的先補勾，再結算。</p><div class="acts"><button class="go" data-a="settle">結算這一天</button>${late>1?'<button data-a="settleall">全部結算</button>':''}</div>`):midn()?win('可以結算了',`${today().getMonth()+1}月${today().getDate()}日`,'<p>忘了勾的先補勾再結算，結算後這一天就定案。</p><div class="acts"><button class="go" data-a="settle">結算這一天</button></div>'):'')
+ return (late?win('等待結算',`還有 ${late} 天`,`<p>現在顯示的是 ${today().getMonth()+1}月${today().getDate()}日。忘了勾的先補勾，再按結束。</p><div class="acts"><button class="go" data-a="settle">結束這一天</button>${late>1?'<button data-a="settleall">全部結束</button>':''}</div>`):midn()?win('可以結束今天了',`${today().getMonth()+1}月${today().getDate()}日`,'<p>忘了勾的先補勾再按結束。</p><div class="acts"><button class="go" data-a="settle">結束今天</button></div>'):'')
  +(S.pen?win('懲罰任務','完成後自律值回到 30',`<p>${penT()}</p><small>完成前商店關閉、不能晉級、自律值不會增加。</small><div class="acts"><button class="go" data-a="pen">完成懲罰</button></div>`,'pen'):'')
  +win('每日任務',isFree()?'今天是請假日，不做也不會扣，全部完成照樣加自律值':S.rest?'今天請假，不結算':`完成 ${q.d}／${q.t}，目前 ${q.r}%`,`<ul>${pn.filter(rush).map(pl).join('')}${ev.map((e,i)=>e[2]?li(e[2],'main',!!S.done[e[2]],e[1],`<span class="tag">主線</span>${esc(e[0])}，行事曆`,xpOf(e[2],mainX(mOf(e[2]))),S.done[e[2]]):li(i,'skip',evOn(e),e[1],`${e[3]?`<span class="tag">${e[3].k}</span>`:''}${esc(e[0])}${e[3]&&e[3].wd.length?'':'，行事曆'}${evOn(e)?'':evWait(e)?`，${dueAt(e).getHours()==2&&dueAt(e).getMinutes()==59?'凌晨 ':''}${hm(dueAt(e))} 自動完成`:e[3]?`，缺席扣 ${cf('abs')} 自律值`:'，沒去'}${e[3]?`<br><button data-a="off" data-i="${esc(ky(e))}">${e[3].k=='課'?'停課':'今天取消'}</button>`:''}`,evOn(e)||evWait(e)?`<b>+${Math.round(evX(e)*mult())}</b> XP`:e[3]?`<b>−${cf('abs')}</b>`:'<b>+0</b> XP',!evOn(e)&&!evWait(e))).join('')}${evAll().filter(e=>S.off[ky(e)]).map(e=>`<li style="grid-template-columns:minmax(0,1fr) auto"><p>${esc(e[1])}，今天取消，不算分</p><button data-a="off" data-i="${esc(ky(e))}">復原</button></li>`).join('')}
  ${gpMark(li('gym','gym',!!S.done.gym,'運動',S.done.gym?'今天完成':gpOn()?`暫停中，到 ${md(S.gp.to)}：${esc(S.gp.why)}`:S.gm<REST?`這週還能休息 ${REST-S.gm} 天，今天沒做也不扣`:S.gymOff?'今天用了運動請假 <button data-a="gymoff">取消</button>':S.bag['運動請假']?`這週的休息日用完了<br><button data-a="gymoff">用運動請假（剩 ${S.bag['運動請假']} 張）</button>`:'這週的休息日用完了，沒做會扣自律值',xpOf('gym',cf('gym')),S.done.gym))}${uDay().map(u=>li(u.id,'daily',!!S.done[u.id],uN(u),`<span class="tag">自訂</span>${uM(u)?`<span class="tag">主線 ${esc(uM(u).n)}</span>`:''}${u.wd.length?wdT(u.wd):'每天'}${S.done[u.id]?'':`，${fT(missF(u))}`}`,xpOf(u.id,uX(u)),S.done[u.id])).join('')}${pn.filter(p=>!rush(p)).map(pl).join('')}${S.dish?li('dish','free',!!S.done.dish,'洗碗',`<span class="tag${S.dishN?' hot':''}">${S.dishN?`拖了 ${S.dishN} 天`:'限時'}</span>${S.done.dish?'今天完成':`今天要洗完${cf('dish')?`，拖到隔天扣 ${cf('dish')} 自律值`:''}`}`,xpOf('dish',15),S.done.dish):''}${hot.map(choreLi).join('')}</ul>
  
- ${LIVE?'':'<div class="acts"><button class="go" data-a="settle">結算今天，跳到明天</button></div>'}`)
+ ${LIVE?'':'<div class="acts"><button class="go" data-a="settle">結束今天，跳到明天</button></div>'}`)
  +V.mine()+V.home()+win('暫停運動','受傷、生病或特殊情況時用',gpOn()?`<p>暫停中：${md(S.gp.from)} 到 ${md(S.gp.to)}</p><p>原因：${esc(S.gp.why)}</p><div class="acts"><button data-a="gpend">結束暫停</button></div>`:`<p>暫停期間沒運動不扣分，也不會用掉每週的休息日。有做還是可以勾。那一週沒做滿天數，運動連續週數會歸零。</p><form class="new" data-f="gp"><label>暫停多久<select id="gpn">${GPD.map(d=>`<option value="${d[0]}"${S.d.gpn==d[0]?' selected':''}>${d[1]}</option>`).join('')}</select></label><label>或選結束日期（可不填）<input id="gpt" type="date" value="${dv('gpt')}"></label><label class="wide">原因<input id="gpw" maxlength="30" required placeholder="例如：腳扭傷" value="${dv('gpw')}"></label><button class="go">開始暫停</button></form><small id="gerr" role="status"></small>`)+box('leave','今天想請假嗎','生病、旅行、考試週都可以用',`<p>用一張請假卡，今天就不算完成率：自律值不加不扣，連續達標天數也不會斷。做完的任務照樣拿 XP。連續請假最多 2 天，第 3 天起每天扣 10 自律值。${S.leave?`你已經連續請假 ${S.leave} 天。`:''}</p><div class="acts">${isFree()?'<strong>今天是請假日，不用請假卡。</strong>':S.rest?'<button data-a="rest">取消請假</button>':S.bag['請假卡']?`<button class="go" data-a="rest">今天請假（剩 ${S.bag['請假卡']} 張）</button>`:'<button data-a="tab" data-i="shop">到商店換請假卡</button>'}</div>
  <p style="margin-top:16px"><strong>每年的請假日</strong></p><small>當天自動請假：不用請假卡，什麼都不做也不扣自律值，連續達標天數不會斷，也不算進連續請假。</small>
  <ul style="margin:8px 0">${[...S.free].sort((a,b)=>a.d<b.d?-1:1).map(f=>`<li style="grid-template-columns:minmax(0,1fr) auto"><p>${md('2000-'+f.d)}${f.n?`　${esc(f.n)}`:''}</p><button data-a="delfree" data-i="${f.d}" aria-label="刪除 ${md('2000-'+f.d)}">刪除</button></li>`).join('')}</ul>
@@ -615,7 +625,7 @@ const setAway=on=>{if(on==awayNow)return;const first=awayNow==null,m=document.qu
  else if(move)st.animate([at,out],{duration:220,easing:'ease-in'}).onfinish=()=>{if(awayNow)m.classList.add('away')};
  else m.classList.add('away')};
 const TABS={today:'每日',task:'任務',shop:'商店',rule:'規則'};
-const draw=()=>{if(!ready||asking)return;const g0=snap();unMain();autoGym();toast('運動，健身打卡自動完成',gains(g0));if(S.xp>g0.xp)setTimeout(()=>collect(g0),0);autoEv();autoPlan();evs().forEach(e=>{if(S.skip[ky(e)]&&!past(e))delete S.skip[ky(e)]});if(!TABS[S.tab])S.tab='today';const f=document.activeElement&&document.activeElement.id,nx=need(S.lv),x=Math.max(0,S.xp-cum(S.lv)),g=gate(S.lv),d=today();
+const draw=()=>{if(!ready||asking)return;const g0=snap();unMain();autoGym();toast('運動，健身打卡自動完成',gains(g0));if(S.xp>g0.xp)setTimeout(()=>collect(g0),0);autoEv();autoPlan();evs().forEach(e=>{if(S.skip[ky(e)]&&!past(e))delete S.skip[ky(e)]});const g1=snap();syncEv();toast('行程完成',gains(g1));if(S.xp>g1.xp)setTimeout(()=>collect(g1),0);if(!TABS[S.tab])S.tab='today';const f=document.activeElement&&document.activeElement.id,nx=need(S.lv),x=Math.max(0,S.xp-cum(S.lv)),g=gate(S.lv),d=today();
  $('status').innerHTML=`<div class="head"><h2>＜狀態＞${S.lv>=TOP?'<span class="maxn">＊已達滿級</span>':''}</h2><small>${d.getMonth()+1}月${d.getDate()}日 星期${'日一二三四五六'[d.getDay()]}</small></div>
  <div class="lv${S.lv>=TOP?' max':''}"><b>${S.lv}</b><div><small>等級</small><strong>${lvN(S.lv)}</strong></div></div>${tis().length?`<button class="tib" id="tib" data-a="titles" aria-expanded="${!!S.d.tio}"><span>稱號</span><span>${tis().length} 個　${S.d.tio?'收起':'展開'}</span></button>${S.d.tio?`<div class="ti">${tis().map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}`:''}${GROW.filter(k=>GT[k]&&!S.ti.includes(GT[k])).map(k=>`<div class="row"><span>報表有${k}紀錄</span><button data-a="claim" data-i="${k}">領取「${GT[k]}」</button></div>`).join('')}
  <div class="row"><span>XP</span><span class="n" id="xpn">${fmt(x)} / ${fmt(nx)}</span></div><div class="bar" id="xpb"><i style="width:${Math.min(100,x/nx*100)}%"></i></div>
@@ -624,7 +634,8 @@ const draw=()=>{if(!ready||asking)return;const g0=snap();unMain();autoGym();toas
  <div class="stats">${Object.entries({...S.attr,點數:S.pts}).map(([k,v])=>`<div><b>${fmt(v)}</b><small>${k}</small></div>`).join('')}</div>`;
  const nv=$('nav');if(!nv.firstElementChild)nv.innerHTML=Object.entries(TABS).map(([k,v])=>`<button role="tab" id="t${k}" data-a="tab" data-i="${k}">${v}</button>`).join('');
  [...nv.children].forEach((b,i)=>{b.setAttribute('aria-selected',S.tab==b.dataset.i);if(S.tab==b.dataset.i)nv.style.setProperty('--i',i)});
- $('view').innerHTML=V[S.tab]();
+ if(S.hold&&Date.now()-S.hold.at>=UNDO){flush();save()}
+ $('view').innerHTML=(undoSnap()?`<div class="row" style="align-items:center"><span>已結束今天，10 分鐘內可以復原（之後做的勾選會一起取消）</span><button class="go" style="border-color:#1174d0" data-a="unsettle">復原</button></div>`:'')+V[S.tab]();
  setAway(S.tab=='rule'||S.tab=='task'&&!!V[S.sub]);$('view').classList.toggle('two',S.tab=='task'&&['side','main','legend'].includes(S.sub));
  // 任務選單每次重畫都是新的，先放回上一個位置再移過去，藍底才會滑動
  const sg=$('view').querySelector('.seg');if(sg){const b=[...sg.children],to=b.findIndex(x=>x.dataset.i==S.sub),from=segI<0?to:segI,put=n=>{sg.style.setProperty('--i',n);b.forEach((x,i)=>x.setAttribute('aria-pressed',i==n))};put(from);sg.offsetWidth;put(to);segI=to}else segI=-1;if(f&&$(f))$(f).focus({preventScroll:true});save()};
@@ -643,8 +654,8 @@ const A={
  udel(i){const k=S.daily.findIndex(u=>u.id==i);S.goneD=mark(S.daily.splice(k,1)[0]);if(S.d.uid0==i)clearU()},uback(){S.daily.push(back(S.goneD));S.goneD=null},
  cfg0(){S.cfg={};for(const k in DEF)delete S.d['k_'+k]},
  info,fold(k){if(OP[k])delete OP[k];else OP[k]=1;keepOP()},
- tab(i){S.tab=i;S.sub=''},sub(i){S.sub=i},off(k){if(S.off[k])delete S.off[k];else S.off[k]=1},delfree(i){S.free=S.free.filter(f=>f.d!=i)},delfix(i){S.fix=S.fix.filter(f=>f.id!=i)},
- pin(i){const pm=mOf(i),px=pm&&+i.slice(pm.id.length);if(pm&&dueMain(pm,px)){pm.w=pm.w||{};pm.w[px]=addD(dk(),1);delete S.pin[i];return}if(i[0]=='p'){i=i.slice(1);const p=S.side.find(t=>t.id==i).p,k=S.plan.n[i]||1;p.w=p.w||{};for(let j=0;j<k;j++)p.w[p.i+j]=addD(dk(),1);delete S.plan.n[i];S.plan.x[i]=1}else if(S.pin[i])delete S.pin[i];else S.pin[i]=1},skip(i){const e=evs()[i],k=ky(e);if(!evOn(e))S.skip[k]=false;else if(past(e))S.skip[k]=true;else delete S.skip[k]},gym:()=>tog('gym',cf('gym'),'體力'),chore,settle,
+ tab(i){S.tab=i;S.sub=''},sub(i){S.sub=i},off(k){if(S.off[k])delete S.off[k];else S.off[k]=1;syncEv()},delfree(i){S.free=S.free.filter(f=>f.d!=i)},delfix(i){S.fix=S.fix.filter(f=>f.id!=i)},
+ pin(i){const pm=mOf(i),px=pm&&+i.slice(pm.id.length);if(pm&&dueMain(pm,px)){pm.w=pm.w||{};pm.w[px]=addD(dk(),1);delete S.pin[i];return}if(i[0]=='p'){i=i.slice(1);const p=S.side.find(t=>t.id==i).p,k=S.plan.n[i]||1;p.w=p.w||{};for(let j=0;j<k;j++)p.w[p.i+j]=addD(dk(),1);delete S.plan.n[i];S.plan.x[i]=1}else if(S.pin[i])delete S.pin[i];else S.pin[i]=1},skip(i){const e=evs()[i],k=ky(e);if(!evOn(e))S.skip[k]=false;else if(past(e))S.skip[k]=true;else delete S.skip[k];syncEv()},gym:()=>tog('gym',cf('gym'),'體力'),chore,settle:()=>endDay(settle),unsettle(){const u=undoSnap();if(!u)return;const{tab,sub,d}=S;S=Object.assign(JSON.parse(u.s),{tab,sub,d});try{localStorage.removeItem(UKEY)}catch(e){}},
  side(i){const t=S.side.find(t=>t.id==i);tog(i,sideB(t));mDone(t.m,i)},delside(i){S.goneS=mark(S.side.find(t=>t.id==i));S.side=S.side.filter(t=>t.id!=i);delete S.pin[i]},unside(){S.side.unshift(back(S.goneS));S.goneS=null},
  edit(i){const o=S.d.ed0==i;clearE();if(o)return;const t=S.side.find(t=>t.id==i),p=t.p;S.d.ed0=i;S.d.ewd=p&&p.wd?[...p.wd]:[];
   S.d.es=p?p.s?p.s.slice(p.i).map((x,j)=>({t:x,d:(p.w||{})[p.i+j]||'',p:when(t,p.i+j)})):[]:[{t:t.t,d:''}]},
@@ -665,7 +676,7 @@ const A={
  delleg(i){const k=S.leg.findIndex(g=>g.id==i);S.gone=mark(S.leg.splice(k,1)[0])},unleg(){S.leg.push(back(S.gone));S.gone=null},
  unlog(i){const g=S.leg.find(g=>g.id==i);g.log.shift();g.v=Math.max(0,g.v-1)},
  gold(){show('傳說任務「存到 100 萬」達成！','<p>獲得 1000 XP 和稱號「百萬富翁」</p><p>你離「幸福的富翁」又更近了。</p><small>這是預覽，不會改變進度。</small>','gold')},
- settleall(){const a=S.lv,b=S.disc,x=S.xp;let n=0;mute=true;while(S.date<TODAY){settle();n++}mute=false;show('補結算完成',`<p>${n} 天</p><p>自律值 ${b} → ${S.disc}</p><p>獲得 ${Math.max(0,S.xp-x)} XP</p>${S.lv>a?`<p>Lv ${a} → ${S.lv}</p>`:''}`);if(S.pen)penWin()},
+ settleall(){const a=S.lv,b=S.disc,x=S.xp;let n=0;mute=true;endDay(()=>{while(S.date<TODAY){settle();n++}});mute=false;show('補結算完成',`<p>${n} 天</p><p>自律值 ${b} → ${S.disc}</p><p>獲得 ${Math.max(0,S.xp-x)} XP</p>${S.lv>a?`<p>Lv ${a} → ${S.lv}</p>`:''}`);if(S.pen)penWin()},
  delmain(i){const k=S.mains.findIndex(m=>m.id==i);S.goneM=mark(S.mains.splice(k,1)[0])},unmain(){S.mains.push(back(S.goneM));S.goneM=null},
  cook(){tog('cook',25,'生活力');if(S.done.cook)S.dish=true;else if(!S.dishN){undo('dish');S.dish=false}},
  full(){S.ch.trash.full=!S.ch.trash.full},
@@ -676,10 +687,10 @@ const A={
  rest(){S.rest=!S.rest;S.bag['請假卡']=(S.bag['請假卡']||0)+(S.rest?-1:1)},
  buy(i){const[n,c]=SHOP[i];if(S.pts<c||S.pen)return;S.pts-=c;S.bag[n]=(S.bag[n]||0)+1},
  back(n){S.bag[n]--;const i=SHOP.find(s=>s[0]==n);S.pts+=i?i[1]:0},use(n){S.bag[n]--;show('使用獎勵',`<p>${esc(n)}，好好享受。</p>`)},
- up(){S.xp=Math.max(S.xp,cum(S.lv+1));S.disc=Math.max(S.disc,gate(S.lv));S.pen=false;S.tab='today';show('XP 已補滿','<p>按「結算今天」就會晉級。</p>')},rich(){S.pts+=10000},zero(){S.disc=0;S.pen=true;S.tab='today';penWin()},
+ up(){S.xp=Math.max(S.xp,cum(S.lv+1));S.disc=Math.max(S.disc,gate(S.lv));S.pen=false;S.tab='today';show('XP 已補滿','<p>按「結束今天」就會晉級。</p>')},rich(){S.pts+=10000},zero(){S.disc=0;S.pen=true;S.tab='today';penWin()},
  week(){for(const k in S.ch)if(!S.ch[k].was)S.ch[k].d+=7;S.tab='today'},
  reset(){S=fresh();S.done={m30:{x:150,k:'智力'},m40:{x:150,k:'智力'}}}};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b){const l=!e.target.closest('input,select,textarea,label,form')&&e.target.closest('li'),n=l&&l.querySelector('.nm');if(n&&!String(getSelection()))n.click();return}const settleIt=b.dataset.a.startsWith('settle');const act=b.dataset.a,was=snap(),nm=act=='chore'?CH.find(c=>c.id==b.dataset.i).n:b.classList.contains('ck')?b.getAttribute('aria-label'):act=='buy'?'兌換成功':act=='back'?'退回':'';said=[];const at=b.getBoundingClientRect();A[act](b.dataset.i);const mid={lv:was.lv,xp:act=='reset'?S.xp:was.xp};if(!QUIET.test(act))toast(nm,gains(was,!said.some(h=>/獲得[^]*XP/.test(h))));const xp1=S.xp,ev=act=='skip'&&evs()[b.dataset.i],done=ev&&evOn(ev);draw();if(done){toast(ev[1],[`+${fmt(Math.round(evX(ev)*mult()))} XP`]);cheer(at)}if(settleIt)scrollTo(0,0);if(S.xp==xp1)collect(mid,at);if(b.dataset.a=='uedit')$('un').focus();if(b.dataset.a=='fold'){const e=$('fold'+b.dataset.i);if(e&&e.getBoundingClientRect().top<60)e.scrollIntoView({block:'center'})}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b){const l=!e.target.closest('input,select,textarea,label,form')&&e.target.closest('li'),n=l&&l.querySelector('.nm');if(n&&!String(getSelection()))n.click();return}const settleIt=b.dataset.a.startsWith('settle');const act=b.dataset.a,was=snap(),nm=act=='chore'?CH.find(c=>c.id==b.dataset.i).n:b.classList.contains('ck')?b.getAttribute('aria-label'):act=='buy'?'兌換成功':act=='back'?'退回':'';said=[];const at=b.getBoundingClientRect();A[act](b.dataset.i);const mid={lv:was.lv,xp:act=='reset'?S.xp:was.xp};if(!QUIET.test(act))toast(nm,gains(was,!said.some(h=>/獲得[^]*XP/.test(h))));const xp1=S.xp;draw();if(settleIt)scrollTo(0,0);if(S.xp==xp1)collect(mid,at);if(b.dataset.a=='uedit')$('un').focus();if(b.dataset.a=='fold'){const e=$('fold'+b.dataset.i);if(e&&e.getBoundingClientRect().top<60)e.scrollIntoView({block:'center'})}});
 document.addEventListener('input',e=>{const w=e.target.dataset;if(w.row){S.d.es[w.row][w.k]=e.target.value;return}if(e.target.id){S.d[e.target.id]=e.target.value;save()}});
 // 時間限制只寫日期的，存成日期才能算剩幾天
 const mLim=x=>{const[t,d]=tail(x.trim());return d&&!t?d:x.trim()||'—'};
