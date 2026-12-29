@@ -637,6 +637,7 @@ const draw=()=>{if(!ready||asking)return;const g0=snap();unMain();autoGym();toas
  const nv=$('nav');if(!nv.firstElementChild)nv.innerHTML=Object.entries(TABS).map(([k,v])=>`<button role="tab" id="t${k}" data-a="tab" data-i="${k}">${v}</button>`).join('');
  [...nv.children].forEach((b,i)=>{b.setAttribute('aria-selected',S.tab==b.dataset.i);if(S.tab==b.dataset.i)nv.style.setProperty('--i',i)});
  if(S.hold&&Date.now()-S.hold.at>=UNDO){flush();save()}
+ if(LIVE){const[y,n]=items(),w={d:S.date,y,n};if(JSON.stringify(w)!=JSON.stringify(S.widget)){S.widget=w;save()}}
  $('view').innerHTML=(undoSnap()?`<div class="row" style="align-items:center"><span>已結束今天，10 分鐘內可以復原（之後做的勾選會一起取消）</span><button class="go" style="border-color:#1174d0" data-a="unsettle">復原</button></div>`:'')+V[S.tab]();
  setAway(S.tab=='rule'||S.tab=='task'&&!!V[S.sub]);$('view').classList.toggle('two',S.tab=='task'&&['side','main','legend'].includes(S.sub));
  // 任務選單每次重畫都是新的，先放回上一個位置再移過去，藍底才會滑動
