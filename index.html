@@ -100,6 +100,7 @@ input{flex:1;min-height:44px;background:var(--track);border:1px solid #6fbcff;pa
 .shop div{background:var(--win2);border:1px solid #6fbcff;padding:14px;display:grid;gap:6px}
 .shop div{align-content:start}.shop b{font-size:24px}
 dialog{width:min(440px,calc(100vw - 24px));color:var(--ink);padding:14px 4px 4px;text-align:center;overflow:visible}
+dialog[open]{position:fixed;inset:0;margin:auto;height:fit-content}#db{max-height:calc(100dvh - 230px);overflow-y:auto}
 dialog::backdrop{background:#030a1bd0}
 dialog h2{font-size:25px;text-wrap:balance;margin-bottom:12px}dialog p{margin-bottom:6px}dialog button{margin-top:16px;width:100%}
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 6px 8px 0;border-top:1px solid #4aa2ee}.scroll{overflow-x:auto}
