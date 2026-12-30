@@ -207,12 +207,11 @@ const take=t=>{const r=JSON.parse(t),{tab,sub,d}=S;GYM=r.gym;if(r.grow)GROW=r.gr
 const greet=()=>{const day=new Date(Date.now()-3*36e5).toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'});
  try{if(localStorage.getItem('system-greet')==day)return;localStorage.setItem('system-greet',day)}catch(e){}
  const[y,n]=items(),left=[...n,...pins().filter(p=>!p.on&&p.act!='step'&&!p.mv).map(p=>p.n),...uDay().filter(u=>!S.done[u.id]&&!missF(u)).map(uN)];
- let h=`<p><b style="font-size:44px">${y.length+left.length}</b> 個每日任務</p><p>已完成 ${y.length}，還有 ${left.length}</p>`;
- if(S.date<TODAY)h+=`<p>${md(S.date)} 還沒結束</p>`;
- if(isFree()||S.rest)h+='<p>今天是請假日</p>';
- if(S.gp&&dk()>S.gp.to&&!S.gp.told){S.gp.told=1;h+=`<p>運動暫停已在 ${md(S.gp.to)} 結束</p>`;save()}
- S.side.forEach(t=>{const due=t.p?t.p.due:t.due,open=t.p?t.p.r||t.p.i<t.p.n:!S.done[t.id];if(due&&open&&due<=TODAY)h+=`<p>${esc(t.t)}：${due<TODAY?`${md(due)} 已截止，仍未完成`:'今天截止'}</p>`});
- show('今日提醒',h)};
+ show('今日任務',`<p><b style="font-size:44px">${y.length+left.length}</b> 個每日任務</p>${S.date<TODAY?`<p>${md(S.date)} 還沒結束</p>`:''}`);
+ if(S.free.some(f=>f.d==day.slice(5))||S.rest&&S.date==day)show('請假日','<p>今天是請假日，不做也不會扣</p>');
+ if(S.gp&&day>=S.gp.to&&!S.gp.told){S.gp.told=1;show('運動暫停結束',`<p>${day==S.gp.to?'運動暫停今天結束，明天恢復':`運動暫停已在 ${md(S.gp.to)} 結束`}</p>`);save()}
+ const late=S.side.map(t=>{const due=t.p?t.p.due:t.due,open=t.p?t.p.r||t.p.i<t.p.n:!S.done[t.id];return due&&open&&due<=day?`<p>${esc(t.t)}：${due<day?`${md(due)} 已截止，仍未完成`:'今天截止'}</p>`:''}).join('');
+ if(late)show('支線截止',late)};
 const load=()=>run('load').then(take).catch(e=>e.auth||note('讀取失敗，請重新整理。'+(e.message||'')));
 const push=async()=>{if(busy||!ready)return;const t=pack();if(t==last&&!LOGS.length)return;const n=LOGS.length;busy=true;note('儲存中');
  try{const r=JSON.parse(await run('save',t,REV,JSON.stringify(LOGS)));
