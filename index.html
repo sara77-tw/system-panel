@@ -202,10 +202,11 @@ const web=async(f,a)=>{if(!API)throw Error('資料介面還沒設定');const no=
 const run=(f,...a)=>WEB?web(f,a):new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no)[f](...a));
 const startState=()=>Object.assign(fresh(),{xp:0,xp0:0,lv:1,disc:60,pts:0,streak:0,attr:{體力:0,智力:0,生活力:0},ch:Object.fromEntries(CH.map(c=>[c.id,{d:c.a}])),side:[],sid:1,pin:{},old:{},done:{},
  leg:[{id:'rich',ax:'富翁',n:'存到 100 萬',goal:1e6,v:0,m:0,u:'元'},{id:'joy',ax:'幸福',n:'收集 100 個幸福時刻',goal:100,v:0,m:0,u:'個',log:[]}]});
-const take=t=>{const r=JSON.parse(t),{tab,sub,d}=S;GYM=r.gym;if(r.grow)GROW=r.grow;EVD=r.events;TODAY=[r.today,new Date(Date.now()-3*36e5).toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'})].sort()[0];REV=r.rev;S=Object.assign(startState(),r.state||{date:r.today},{tab,sub,d});last=r.state?pack():'';LOGS=[];ready=true;CAL=r.cal||'';note(r.warn||synced());draw();if(hello)greet()};
-// 打開系統時的今日提醒
-let hello=true,hidAt=0;
-const greet=()=>{hello=false;const[y,n]=items(),left=[...n,...pins().filter(p=>!p.on&&p.act!='step'&&!p.mv).map(p=>p.n),...uDay().filter(u=>!S.done[u.id]&&!missF(u)).map(uN)];
+const take=t=>{const r=JSON.parse(t),{tab,sub,d}=S;GYM=r.gym;if(r.grow)GROW=r.grow;EVD=r.events;TODAY=[r.today,new Date(Date.now()-3*36e5).toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'})].sort()[0];REV=r.rev;S=Object.assign(startState(),r.state||{date:r.today},{tab,sub,d});last=r.state?pack():'';LOGS=[];ready=true;CAL=r.cal||'';note(r.warn||synced());draw();greet()};
+// 打開系統時的今日提醒，每台裝置一天一次，凌晨 3 點換日
+const greet=()=>{const day=new Date(Date.now()-3*36e5).toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'});
+ try{if(localStorage.getItem('system-greet')==day)return;localStorage.setItem('system-greet',day)}catch(e){}
+ const[y,n]=items(),left=[...n,...pins().filter(p=>!p.on&&p.act!='step'&&!p.mv).map(p=>p.n),...uDay().filter(u=>!S.done[u.id]&&!missF(u)).map(uN)];
  let h=`<p><b style="font-size:44px">${y.length+left.length}</b> 個每日任務</p><p>已完成 ${y.length}，還有 ${left.length}</p>`;
  if(S.date<TODAY)h+=`<p>${md(S.date)} 還沒結束</p>`;
  if(isFree()||S.rest)h+='<p>今天是請假日</p>';
@@ -761,7 +762,7 @@ const sig=()=>ready?evs().map(e=>+evOn(e)).join(''):'';let sg='';
 const tick=()=>{const n=sig();if(n==sg||document.hidden||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName))return;sg=n;draw()};
 setInterval(tick,3e4);
 if(LIVE){$('tools').remove();note('讀取中');load();
- document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();clearTimeout(timer);push()}else if(ready&&!busy&&pack()==last){if(Date.now()-hidAt>3e5)hello=true;load()}})}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(timer);push()}else if(ready&&!busy&&pack()==last)load()})}
 else draw();
 }
 </script>
