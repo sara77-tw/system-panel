@@ -74,7 +74,7 @@ nav button,.seg button{border-color:#1174d0;color:#0a4f98;background:#fff}nav bu
 .subs{display:block!important;padding:0 0 0 22px!important}.subs li{padding:2px 0;border:0}
 .new.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.three input,.three select{width:100%;padding-inline:4px;font-size:14px}
 main.away #status{display:none}
-@media(min-width:900px){main.away{grid-template-columns:minmax(0,1fr)}#view.two{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}#view.two>.seg,#view.two>.row,#view.two>.full{grid-column:1/-1}}
+@media(min-width:900px){main.away{grid-template-columns:minmax(0,1fr)}#view.two{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;grid-auto-rows:1px;grid-auto-flow:row dense;row-gap:0}#view.two>.seg,#view.two>.row,#view.two>.full{grid-column:1/-1}}
 li.gp button.nm,li.gp p{text-decoration:line-through!important;opacity:.7}.gpl{color:#ffd75e;font-size:13px;margin-left:6px}
 nav::before{content:'';position:absolute;z-index:-1;top:0;bottom:0;left:0;width:25%;background:var(--win);transform:translateX(calc(var(--i,0)*100%));transition:transform .25s ease}nav button{background:transparent;transition:color .25s}nav button[aria-selected=true]{background:transparent;border-color:transparent}
 li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #4aa2ee}
@@ -626,6 +626,9 @@ const setAway=on=>{if(on==awayNow)return;const first=awayNow==null,m=document.qu
  if(!on){m.classList.remove('away');if(move)st.animate([out,at],{duration:250,easing:'ease-out'})}
  else if(move)st.animate([at,out],{duration:220,easing:'ease-in'}).onfinish=()=>{if(awayNow)m.classList.add('away')};
  else m.classList.add('away')};
+// 兩欄時卡片高度不一，照實際高度排列，短卡片下面接得上下一張
+const pack2=()=>{const v=$('view'),on=v.classList.contains('two')&&matchMedia('(min-width:900px)').matches;for(const c of v.children)c.style.gridRowEnd=on?`span ${Math.ceil(c.getBoundingClientRect().height)+22}`:''};
+const sizes=new ResizeObserver(()=>requestAnimationFrame(pack2));
 const TABS={today:'每日',task:'任務',shop:'商店',rule:'規則'};
 const draw=()=>{if(!ready||asking)return;const g0=snap();unMain();autoGym();toast('運動，健身打卡自動完成',gains(g0));if(S.xp>g0.xp)setTimeout(()=>collect(g0),0);autoEv();autoPlan();evs().forEach(e=>{if(S.skip[ky(e)]&&!past(e))delete S.skip[ky(e)]});const g1=snap();syncEv();toast('行程完成',gains(g1));if(S.xp>g1.xp)setTimeout(()=>collect(g1),0);if(!TABS[S.tab])S.tab='today';const f=document.activeElement&&document.activeElement.id,nx=need(S.lv),x=Math.max(0,S.xp-cum(S.lv)),g=gate(S.lv),d=today();
  $('status').innerHTML=`<div class="head"><h2>＜狀態＞${S.lv>=TOP?'<span class="maxn">＊已達滿級</span>':''}</h2><small>${d.getMonth()+1}月${d.getDate()}日 星期${'日一二三四五六'[d.getDay()]}</small></div>
@@ -639,7 +642,7 @@ const draw=()=>{if(!ready||asking)return;const g0=snap();unMain();autoGym();toas
  if(S.hold&&Date.now()-S.hold.at>=UNDO){flush();save()}
  if(LIVE){const[y,n]=items(),w={d:S.date,y,n};if(JSON.stringify(w)!=JSON.stringify(S.widget)){S.widget=w;save()}}
  $('view').innerHTML=(undoSnap()?`<div class="row" style="align-items:center"><span>已結束今天，10 分鐘內可以復原（之後做的勾選會一起取消）</span><button class="go" style="border-color:#1174d0" data-a="unsettle">復原</button></div>`:'')+V[S.tab]();
- setAway(S.tab=='rule'||S.tab=='task'&&!!V[S.sub]);$('view').classList.toggle('two',S.tab=='task'&&['side','main','legend'].includes(S.sub));
+ setAway(S.tab=='rule'||S.tab=='task'&&!!V[S.sub]);$('view').classList.toggle('two',S.tab=='task'&&['side','main','legend'].includes(S.sub));sizes.disconnect();sizes.observe($('view'));for(const c of $('view').children)sizes.observe(c);pack2();
  // 任務選單每次重畫都是新的，先放回上一個位置再移過去，藍底才會滑動
  const sg=$('view').querySelector('.seg');if(sg){const b=[...sg.children],to=b.findIndex(x=>x.dataset.i==S.sub),from=segI<0?to:segI,put=n=>{sg.style.setProperty('--i',n);b.forEach((x,i)=>x.setAttribute('aria-pressed',i==n))};put(from);sg.offsetWidth;put(to);segI=to}else segI=-1;if(f&&$(f))$(f).focus({preventScroll:true});save()};
 // 主線整個完成的獎勵依難易度，只給一次；m.got 記下給了多少、是勾哪一項完成的，取消那一項就收回
