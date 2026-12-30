@@ -202,7 +202,16 @@ const web=async(f,a)=>{if(!API)throw Error('資料介面還沒設定');const no=
 const run=(f,...a)=>WEB?web(f,a):new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no)[f](...a));
 const startState=()=>Object.assign(fresh(),{xp:0,xp0:0,lv:1,disc:60,pts:0,streak:0,attr:{體力:0,智力:0,生活力:0},ch:Object.fromEntries(CH.map(c=>[c.id,{d:c.a}])),side:[],sid:1,pin:{},old:{},done:{},
  leg:[{id:'rich',ax:'富翁',n:'存到 100 萬',goal:1e6,v:0,m:0,u:'元'},{id:'joy',ax:'幸福',n:'收集 100 個幸福時刻',goal:100,v:0,m:0,u:'個',log:[]}]});
-const take=t=>{const r=JSON.parse(t),{tab,sub,d}=S;GYM=r.gym;if(r.grow)GROW=r.grow;EVD=r.events;TODAY=[r.today,new Date(Date.now()-3*36e5).toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'})].sort()[0];REV=r.rev;S=Object.assign(startState(),r.state||{date:r.today},{tab,sub,d});last=r.state?pack():'';LOGS=[];ready=true;CAL=r.cal||'';note(r.warn||synced());draw()};
+const take=t=>{const r=JSON.parse(t),{tab,sub,d}=S;GYM=r.gym;if(r.grow)GROW=r.grow;EVD=r.events;TODAY=[r.today,new Date(Date.now()-3*36e5).toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'})].sort()[0];REV=r.rev;S=Object.assign(startState(),r.state||{date:r.today},{tab,sub,d});last=r.state?pack():'';LOGS=[];ready=true;CAL=r.cal||'';note(r.warn||synced());draw();if(hello)greet()};
+// 打開系統時的今日提醒
+let hello=true,hidAt=0;
+const greet=()=>{hello=false;const[y,n]=items(),left=[...n,...pins().filter(p=>!p.on&&p.act!='step'&&!p.mv).map(p=>p.n),...uDay().filter(u=>!S.done[u.id]&&!missF(u)).map(uN)];
+ let h=`<p><b style="font-size:44px">${y.length+left.length}</b> 個每日任務</p><p>已完成 ${y.length}，還有 ${left.length}</p>`;
+ if(S.date<TODAY)h+=`<p>${md(S.date)} 還沒結束</p>`;
+ if(isFree()||S.rest)h+='<p>今天是請假日</p>';
+ if(S.gp&&dk()>S.gp.to&&!S.gp.told){S.gp.told=1;h+=`<p>運動暫停已在 ${md(S.gp.to)} 結束</p>`;save()}
+ S.side.forEach(t=>{const due=t.p?t.p.due:t.due,open=t.p?t.p.r||t.p.i<t.p.n:!S.done[t.id];if(due&&open&&due<=TODAY)h+=`<p>${esc(t.t)}：${due<TODAY?`${md(due)} 已截止，仍未完成`:'今天截止'}</p>`});
+ show('今日提醒',h)};
 const load=()=>run('load').then(take).catch(e=>e.auth||note('讀取失敗，請重新整理。'+(e.message||'')));
 const push=async()=>{if(busy||!ready)return;const t=pack();if(t==last&&!LOGS.length)return;const n=LOGS.length;busy=true;note('儲存中');
  try{const r=JSON.parse(await run('save',t,REV,JSON.stringify(LOGS)));
@@ -370,7 +379,7 @@ const launch=(x0,y0)=>{const f=fly,far=!seen();if(far)$('mini').classList.add('o
 const collect=(was,r)=>{if(S.xp<was.xp){stopFly();return}if(S.xp==was.xp||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
  fly={v:fly?fly.v:was.xp,la:fly?fly.la:was.lv,b:S.xp,lb:S.lv,go:0};fly.a=fly.v;loop(fly);if(!$('dlg').open)launch(r?r.left+r.width/2:innerWidth/2,r?r.top+r.height/2:innerHeight/2)};
 // 取消、結算和試玩工具不跳；結算有自己的視窗
-const QUIET=/^(settle|settleall|rest|gymoff|pen|up|rich|zero|week|reset|un.*)$/;
+const QUIET=/^(buy|settle|settleall|rest|gymoff|pen|up|rich|zero|week|reset|un.*)$/;
 const show=(t,h,c='')=>{if(mute)return;said.push(h);queue.push([t,h,c]);if(!$('dlg').open)next()};
 const next=()=>{const q=queue.shift();if(!q)return;$('dt').textContent='['+q[0]+']';$('dlg').className=q[2];$('db').innerHTML=q[1];$('dlg').showModal()};
 $('dok').onclick=()=>$('dlg').close();
@@ -409,7 +418,7 @@ const chore=id=>{const c=CH.find(c=>c.id==id),s=S.ch[id],w=S.ch.wash;
   if(id=='wash'&&s.was.take)S.ch.take=s.was.take;
   delete s.was;return}
  const z=st(c);s.was={d:s.d,full:!!s.full,hot:z=='hot',w:w.d,take:{...S.ch.take}};
- if(id=='wash')S.ch.take={d:0};
+ if(id=='wash'){S.ch.take={d:0};show('連鎖任務觸發','<p><b style="font-size:28px">收衣服</b></p><p>3 天後可以收，7 天後變緊急</p>')}
  tog('c'+id,z=='cool'?c.x*.4:c.x,'生活力');s.d=0;s.full=false;if(id=='sheet')w.d=0};
 // 每年固定的請假日：S.free 是 [{d:'月-日', n:名稱}]，當天不用請假卡，自律值不加不扣，連續達標也不會斷
 const isFree=()=>S.free.some(f=>f.d==dk().slice(5));
@@ -696,7 +705,7 @@ const A={
  gpend(){S.gp=null},
  gymoff(){S.gymOff=!S.gymOff;S.bag['運動請假']=(S.bag['運動請假']||0)+(S.gymOff?-1:1)},
  rest(){S.rest=!S.rest;S.bag['請假卡']=(S.bag['請假卡']||0)+(S.rest?-1:1)},
- buy(i){const[n,c]=SHOP[i];if(S.pts<c||S.pen)return;S.pts-=c;S.bag[n]=(S.bag[n]||0)+1},
+ buy(i){const[n,c]=SHOP[i];if(S.pts<c||S.pen)return;S.pts-=c;S.bag[n]=(S.bag[n]||0)+1;show('兌換完成',`<p>已獲得</p><p><b style="font-size:28px">${esc(n)}</b></p><p>花費 ${fmt(c)} 點</p>`)},
  back(n){S.bag[n]--;const i=SHOP.find(s=>s[0]==n);S.pts+=i?i[1]:0},use(n){S.bag[n]--;show('使用獎勵',`<p>${esc(n)}，好好享受。</p>`)},
  up(){S.xp=Math.max(S.xp,cum(S.lv+1));S.disc=Math.max(S.disc,gate(S.lv));S.pen=false;S.tab='today';show('XP 已補滿','<p>按「結束今天」就會晉級。</p>')},rich(){S.pts+=10000},zero(){S.disc=0;S.pen=true;S.tab='today';penWin()},
  week(){for(const k in S.ch)if(!S.ch[k].was)S.ch[k].d+=7;S.tab='today'},
@@ -752,7 +761,7 @@ const sig=()=>ready?evs().map(e=>+evOn(e)).join(''):'';let sg='';
 const tick=()=>{const n=sig();if(n==sg||document.hidden||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName))return;sg=n;draw()};
 setInterval(tick,3e4);
 if(LIVE){$('tools').remove();note('讀取中');load();
- document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(timer);push()}else if(ready&&!busy&&pack()==last)load()})}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();clearTimeout(timer);push()}else if(ready&&!busy&&pack()==last){if(Date.now()-hidAt>3e5)hello=true;load()}})}
 else draw();
 }
 </script>
