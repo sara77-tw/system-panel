@@ -175,7 +175,7 @@ const EV=[
  [['11:00','看牙醫'],['15:00','逛展覽']]];
 // 運動每週的休息日天數
 const REST=3;
-const SHOP=[['看一集劇',300],['吃甜點',500],['玩 Switch 1 小時',400],['運動請假',700],['請假卡',3000]];
+const SHOP=[['購物金 500 元',750],['運動請假',700],['請假卡',3000]],CASH=500;
 const fresh=()=>({eco:1,mains:JSON.parse(JSON.stringify(MAINS)),goneM:null,gymOff:false,pn:0,gm:0,xp:700,xp0:700,lv:2,leave:0,disc:72,pts:860,streak:2,day:0,tab:'today',done:{},skip:{},attr:{體力:12,智力:15,生活力:9},
  ch:{floor:{d:5},wash:{d:8},sheet:{d:20},trash:{d:18},tidy:{d:12}},side:[{id:'s1',t:'去洗衣店拿衣服'},{id:'s2',t:'學英文',m:'m3',p:{n:12,i:3,q:3}},{id:'s3',t:'準備 交換計畫 匯款資料',m:'m4'}],sid:4,
  bag:{},rest:false,pen:false,dish:false,d:{},ti:[],sub:'',pin:{s1:1},old:{m30:1,m40:1},gone:null,goneS:null,lid:1,daily:[],uid:1,goneD:null,cfg:{},free:[],gp:null,plan:{},seen:{},cap:3,off:{},sem:{a:'',b:''},fid:3,fix:[{id:'f1',n:'打工',k:'工作',wd:[],t:''},{id:'f2',n:'家教',k:'工作',wd:[],t:''}],
@@ -430,8 +430,8 @@ const TR={百萬富翁:{點數:3000},幸福洋溢之人:{生活力:30,請假卡:
  三十天的自律:{XP:300,請假卡:1},百日的自律:{XP:1000,請假卡:2},自律的魔鬼:{XP:2000,請假卡:3},自律之神:{XP:5000,點數:3000,請假卡:5},
  健康的軀體:{XP:300,體力:10,運動請假:1},有毅力的運動家:{XP:1000,體力:30,運動請假:2},運動的精髓:{XP:3000,體力:100,運動請假:5},幸福的富翁:{},
  聰明之人:{XP:500,點數:500},才智雙全:{XP:1000,點數:1000,請假卡:1},天才中的天才:{XP:2000,點數:2000,請假卡:1},明智的君主:{XP:3000,點數:3000,請假卡:2},智慧女神:{XP:5000,點數:5000,請假卡:3},
- 愛做家事的:{甜點卡:1},有條不紊:{甜點卡:2},賢明之人的家:{甜點卡:3},無可救藥的潔癖:{甜點卡:4},家事狂魔:{甜點卡:5}};
-const trOf=n=>TR[n]||(S.tr&&S.tr[n])||{點數:500},trT=n=>Object.entries(trOf(n)).map(([k,v])=>k=='XP'?`${fmt(v)} XP`:k=='甜點卡'||SHOP.some(x=>x[0]==k)?`${k} ${v} 張`:`${k} +${fmt(v)}`).join('、');
+ 愛做家事的:{點數:100},有條不紊:{點數:200},賢明之人的家:{點數:300},無可救藥的潔癖:{點數:400},家事狂魔:{點數:500}};
+const trOf=n=>TR[n]||(S.tr&&S.tr[n])||{點數:500},trT=n=>Object.entries(trOf(n)).map(([k,v])=>k=='XP'?`${fmt(v)} XP`:SHOP.some(x=>x[0]==k)?`${k} ${v} 張`:`${k} +${fmt(v)}`).join('、');
 const give=n=>{if(S.ti.includes(n))return false;S.ti.push(n);for(const[k,v]of Object.entries(trOf(n))){if(k=='XP')S.xp+=v;else if(k=='點數')S.pts+=v;else if(k in S.attr)S.attr[k]+=v;else S.bag[k]=(S.bag[k]||0)+v}return true};
 const tiWin=(t,h,n)=>{if(give(n))show(t,`${h}<p>獲得稱號</p><p><b style="font-size:28px">${esc(n)}</b></p>${trT(n)?`<p>獎勵：${trT(n)}</p>`:''}`,'gold')};
 // 屬性稱號：智力、生活力到門檻給稱號；體力每滿 100 給一次獎勵，不給稱號；生活力每滿 100 自律值加 5（最多到 100）。
@@ -622,6 +622,7 @@ fixed(){const row=f=>`<li style="grid-template-columns:minmax(0,1fr) auto"><div>
  +win('新增課表','可以一次貼整張',`<form class="new" data-f="fix"><label class="wide">一行一堂<textarea id="fx" maxlength="1500" placeholder="會計學 週一三 09:10&#10;微積分 週二 13:10">${dv('fx')}</textarea></label><label>種類<select id="fk"><option>課</option><option>工作</option></select></label><button class="go">新增</button></form><small>沒寫星期幾的，就照行事曆上的行程算。</small>`)
  +win('學期','只有「課」會照學期開始和結束',`<div class="new"><label>開學日<input type="date" data-sem="a" value="${S.sem.a}"></label><label>最後上課日<input type="date" data-sem="b" value="${S.sem.b}"></label></div>`)},
 shop(){const b=Object.entries(S.bag).filter(e=>e[1]>0);return win('技能商店',`持有 ${fmt(S.pts)} 點`,`<div class="shop">${SHOP.map(([n,c],i)=>`<div><strong>${n}</strong><p><b>${fmt(c)}</b> 點</p><small>大約存 ${c/100} 天</small>${n=='請假卡'?'<small>連續第 3 天起，每天扣 10 自律值</small>':n=='運動請假'?'<small>休息日用完後，再免一天運動</small>':''}<button data-a="buy" data-i="${i}" id="b${i}" ${S.pts<c||S.pen?'disabled':''}>${S.pen?'懲罰中':S.pts<c?`還差 ${fmt(c-S.pts)}`:'兌換'}</button></div>`).join('')}</div><small style="margin-top:12px">賺到多少 XP，結算時就入帳多少點。花點數不會減少 XP。天數用一天 100 XP 估算。</small>`)
+ +win('購物金餘額','',`<p><b style="font-size:36px">${fmt(S.money||0)}</b> 元</p><form class="new" data-f="spend"><label class="wide">金額<input id="sp" inputmode="numeric" value="${esc(S.d.sp||'')}"></label><small class="wide" id="sperr"></small><button class="go wide">扣除</button></form>`)
  +win('已兌換','',b.length?`<ul>${b.map(([n,c])=>`<li style="grid-template-columns:minmax(0,1fr) auto"><p>${n} × ${c}</p><span>${SHOP.some(x=>x[0]==n)?`<button data-a="back" data-i="${n}">退回</button> `:''}${n=='請假卡'||n=='運動請假'?'':`<button class="go" data-a="use" data-i="${n}">使用</button>`}</span></li>`).join('')}</ul>${S.bag['請假卡']||S.bag['運動請假']?'<small>請假卡和運動請假在「每日」使用。</small>':''}`:'<p>還沒有東西。</p>')},
 rule(){const ok=S.d.ok;delete S.d.ok;const two=a=>`<ul>${a.map(r=>`<li style="grid-template-columns:minmax(0,1fr) auto"><p>${r[0]}</p><b>${r[1]}</b></li>`).join('')}</ul>`;
  return win('XP 和扣分設定','所有任務的預設值',`<form class="new" data-f="cfg">${CFG.map(([t,mx,a])=>`<strong class="wide">${t}</strong>${a.map(([k,n])=>`<label>${n}<input id="k_${k}" type="number" min="0" max="${mx}" inputmode="numeric" value="${S.d['k_'+k]??cf(k)}"></label>`).join('')}`).join('')}<button class="go" id="ksave">儲存</button><button type="button" data-a="cfg0">回到預設</button></form><small role="status">${ok?'已儲存。':''}個別任務有自己設定的，以任務為準。XP 會再乘上自律值的倍率。</small>`)
@@ -705,7 +706,7 @@ const A={
  gpend(){S.gp=null},
  gymoff(){S.gymOff=!S.gymOff;S.bag['運動請假']=(S.bag['運動請假']||0)+(S.gymOff?-1:1)},
  rest(){S.rest=!S.rest;S.bag['請假卡']=(S.bag['請假卡']||0)+(S.rest?-1:1)},
- buy(i){const[n,c]=SHOP[i];if(S.pts<c||S.pen)return;S.pts-=c;S.bag[n]=(S.bag[n]||0)+1;show('兌換完成',`<p>已獲得</p><p><b style="font-size:28px">${esc(n)}</b></p><p>花費 ${fmt(c)} 點</p>`)},
+ buy(i){const[n,c]=SHOP[i];if(S.pts<c||S.pen)return;S.pts-=c;if(!i||i=='0')S.money=(S.money||0)+CASH;else S.bag[n]=(S.bag[n]||0)+1;show('兌換完成',`<p>已獲得</p><p><b style="font-size:28px">${esc(n)}</b></p><p>花費 ${fmt(c)} 點</p>`)},
  back(n){S.bag[n]--;const i=SHOP.find(s=>s[0]==n);S.pts+=i?i[1]:0},use(n){S.bag[n]--;show('使用獎勵',`<p>${esc(n)}，好好享受。</p>`)},
  up(){S.xp=Math.max(S.xp,cum(S.lv+1));S.disc=Math.max(S.disc,gate(S.lv));S.pen=false;S.tab='today';show('XP 已補滿','<p>按「結束今天」就會晉級。</p>')},rich(){S.pts+=10000},zero(){S.disc=0;S.pen=true;S.tab='today';penWin()},
  week(){for(const k in S.ch)if(!S.ch[k].was)S.ch[k].d+=7;S.tab='today'},
@@ -715,6 +716,7 @@ document.addEventListener('input',e=>{const w=e.target.dataset;if(w.row){S.d.es[
 // 時間限制只寫日期的，存成日期才能算剩幾天
 const mLim=x=>{const[t,d]=tail(x.trim());return d&&!t?d:x.trim()||'—'};
 const F={
+ spend(){const v=Number($('sp').value.trim());if(!(v>0&&Number.isInteger(v))){$('sperr').textContent='請填大於 0 的整數';return}if(v>(S.money||0)){$('sperr').textContent='購物金不夠';return}S.money-=v;delete S.d.sp;return'sp'},
  gp(){const why=$('gpw').value.trim(),end=$('gpt').value,to=end||addD(dk(),Number($('gpn').value)-1);if(!why){$('gerr').textContent='請填原因';return}if(to<dk()){$('gerr').textContent='結束日期要在今天以後';return}
   if(S.gymOff)A.gymoff();S.gp={from:dk(),to,why};for(const k of['gpn','gpt','gpw'])delete S.d[k];return'kgym'},
  free(){const d=$('fd').value.slice(5),n=$('fn').value.trim();if(d){S.free=[...S.free.filter(f=>f.d!=d),{d,n}];delete S.d.fd;delete S.d.fn}return'fd'},
