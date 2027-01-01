@@ -388,6 +388,9 @@ $('dlg').addEventListener('click',e=>{const b=$('dlg').getBoundingClientRect();i
 const gain=x=>{S.xp+=x};
 const undo=id=>{const r=S.done[id];if(!r)return;S.xp-=r.x;if(r.k)S.attr[r.k]-=r.n||1;delete S.done[id]};
 const tog=(id,base,k,n=1)=>{if(S.done[id])return undo(id);const x=Math.round(base*mult());S.done[id]={x,k};if(n>1)S.done[id].n=n;if(k)S.attr[k]+=n;gain(x)};
+// 喝水：一天可勾無限次，只加 XP，不算完成率和自律值。l 記每一次拿到的 XP
+const WATER={ml:200,goal:1600,x:5};
+const waterWin=()=>{const r=S.done.water,ml=(r?r.l.length:0)*WATER.ml;return win('喝水',`${fmt(ml)}／${fmt(WATER.goal)} ml`,`<ul><li><button class="ck" id="kwater" data-a="water" aria-pressed="${ml>=WATER.goal}" aria-label="喝水"></button><div><p>喝水 ${WATER.ml} ml</p><small>${ml>=WATER.goal?'今天達標':`還差 ${fmt(WATER.goal-ml)} ml`}</small>${r?'<button data-a="unwater">取消一次</button>':''}</div><span><b>+${Math.round(WATER.x*mult())}</b> XP</span></li></ul>`)};
 const xpOf=(id,b)=>`<b>+${S.done[id]?S.done[id].x:Math.round(b*mult())}</b> XP`;
 // 加入今天的任務：已經是緊急家事或當天行程的不重複列
 const pins=()=>[...Object.keys(S.plan.n||{}).map(i=>{const t=S.side.find(t=>t.id==i);if(!t||!t.p)return null;const d=S.done['p'+i],k=d?d.c:Math.min(S.plan.n[i],t.p.n-t.p.i);
@@ -600,9 +603,9 @@ legend(){const ax=a=>{const l=S.leg.filter(g=>g.ax==a);return l.length?Math.roun
  ${g.v>=g.goal?nextF(g):''}${g.hist?`<small style="margin:8px 0">已完成：${g.hist.map(h=>`第${cnum(h.st)}階段「${esc(h.n)}」`).join('、')}</small>`:''}
  <div class="acts" style="justify-content:center"><button data-a="delleg" data-i="${g.id}">刪除任務</button></div></section>`}).join('')
  +box('addleg','新增傳說任務','自己設定的長期目標',`<form class="new" data-f="leg"><label>名稱<input id="ln" maxlength="30" placeholder="例如：環遊世界" value="${dv('ln')}"></label><label>屬於<select id="la">${['幸福','富翁'].map(a=>`<option${S.d.la==a?' selected':''}>${a}</option>`).join('')}</select></label><label>目標數字<input id="lg" inputmode="decimal" placeholder="例如：20" value="${dv('lg')}"></label><label>單位<input id="lu" maxlength="6" placeholder="例如：個國家" value="${dv('lu')}"></label><label>達成後的稱號（選填）<input id="lt" maxlength="12" placeholder="不填就用任務名稱" value="${dv('lt')}"></label><button class="go">新增</button></form><small id="lerr" role="status"></small>`)},
-mine(){const n=S.daily.length,D=S.d;if(!OP.daily)return stack('daily','循環任務',`${n} 個`,`<small>${n?S.daily.slice(0,3).map(u=>esc(u.n)).join('、'):'點一下，新增自己的每日任務'}</small>`);
+mine(){const n=S.daily.length,D=S.d;if(!OP.daily)return waterWin()+stack('daily','循環任務',`${n} 個`,`<small>${n?S.daily.slice(0,3).map(u=>esc(u.n)).join('、'):'點一下，新增自己的每日任務'}</small>`);
  const w=D.uwd||[],opt=(v,t)=>`<option value="${v}"${D.ul==v?' selected':''}>${esc(t)}</option>`,sd=S.side.filter(t=>t.p&&!t.p.due&&!S.done[t.id]);
- return openW('daily','循環任務',`<form class="new" data-f="daily"><label class="wide">${D.uid0?'調整名稱':'名稱'}<input id="un" maxlength="40" required placeholder="例如：背單字 20 個" value="${dv('un')}"></label>
+ return waterWin()+openW('daily','循環任務',`<form class="new" data-f="daily"><label class="wide">${D.uid0?'調整名稱':'名稱'}<input id="un" maxlength="40" required placeholder="例如：背單字 20 個" value="${dv('un')}"></label>
  <div class="wide"><small>星期幾要做（不選就是每天）</small><div class="wd">${[1,2,3,4,5,6,0].map(k=>`<button type="button" data-a="uwd" data-i="${k}" aria-label="週${WD[k]}" aria-pressed="${w.includes(k)}">${WD[k]}</button>`).join('')}</div></div>
  ${xf('ux','uf',null,null,['完成 XP',cf('day')],'失敗扣')}<label>連結<select id="ul"><option value="">不連結</option><optgroup label="主線（只標示）">${S.mains.map(m=>opt('m:'+m.id,m.n)).join('')}</optgroup><optgroup label="支線（每勾一次前進一步）">${sd.map(t=>opt('s:'+t.id,t.t)).join('')}</optgroup></select></label><label>開始日<input id="us" type="date" value="${dv('us')}"></label>
  <button class="go">${D.uid0?'儲存':'新增'}</button>${D.uid0?'<button type="button" data-a="ucancel">不改了</button>':''}</form>
@@ -667,7 +670,8 @@ let mute=false;
 const finish=(t,got)=>{const i=t.id,m=mm(t);tog(i,endX(t));show('支線任務完成',`<p>${esc(t.t)}</p>${m?`<p>主線 ${esc(m.n)} 進度 ${pct(m)}%</p>`:''}${(a=>`<p>獲得 ${a+S.done[i].x} XP</p>${S.done[i].x?`<small>這次的步驟 ${a} XP，全部完成獎勵 ${S.done[i].x} XP</small>`:''}`)(got)}`);mDone(t.m,i)};
 const clearU=()=>{for(const k of['uid0','un','ux','uf','ul','us','uwd'])delete S.d[k]};
 const clearE=()=>{for(const k of['ed0','es','ewd','en','ed','eq','em','ex','ef','xn','xl','xd','el'])delete S.d[k]};
-const A={
+const A={water(){const x=Math.round(WATER.x*mult()),r=S.done.water||(S.done.water={x:0,l:[]});r.l.push(x);r.x+=x;gain(x)},unwater(){const r=S.done.water;if(!r)return;const x=r.l.pop();r.x-=x;S.xp-=x;if(!r.l.length)delete S.done.water},
+ 
  daily(i){const d=S.done[i];if(d){undo(i);const t=d.s&&S.side.find(t=>t.id==d.s);if(t){if(t.p.i>=t.p.n)undo(t.id);t.p.i=Math.max(0,t.p.i-1);t.p.f=d.pf}return}
   const u=S.daily.find(u=>u.id==i),t=uS(u);tog(i,uX(u));if(t&&t.p.i<t.p.n){Object.assign(S.done[i],{s:t.id,pf:t.p.f});t.p.i++;t.p.f=dk();if(t.p.i>=t.p.n)finish(t,S.done[i].x)}},
  uwd(k){const a=S.d.uwd||(S.d.uwd=[]),j=a.indexOf(+k);if(j<0)a.push(+k);else a.splice(j,1)},
